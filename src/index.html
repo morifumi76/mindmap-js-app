@@ -85,6 +85,7 @@
         <div class="ctx-menu-item" data-action="rename">✏️ 名前変更</div>
         <div class="ctx-menu-item" data-action="duplicate">📑 複製</div>
         <div class="ctx-menu-item" data-action="share" style="display:none">🔗 共有</div>
+        <div class="ctx-menu-item" data-action="archive">🗄 アーカイブ</div>
         <div class="ctx-menu-item danger" data-action="delete">🗑 削除</div>
     </div>
 
@@ -93,6 +94,7 @@
         <div class="ctx-menu-item" data-action="folder-rename">✏️ 名前変更</div>
         <div class="ctx-menu-item" data-action="folder-add-page">📄 ページを追加</div>
         <div class="ctx-menu-item" data-action="folder-add-subfolder">📁 フォルダを追加</div>
+        <div class="ctx-menu-item" data-action="folder-archive">🗄 中身をすべてアーカイブ</div>
         <div class="ctx-menu-item danger" data-action="folder-delete">🗑 削除</div>
     </div>
 
@@ -436,6 +438,19 @@
             <div class="collab-modal-btns">
                 <button class="collab-modal-btn-primary" id="shareOffYesBtn">オフにする</button>
                 <button class="collab-modal-btn-secondary" id="shareOffNoBtn">やめる</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 共有中のマップをアーカイブするときの確認 -->
+    <div id="archiveShareConfirmOverlay" class="collab-modal-overlay">
+        <div class="collab-modal-card">
+            <h2 class="collab-modal-title">共有中のマップが<span id="archiveShareCount"></span>件あります</h2>
+            <p class="collab-modal-desc">アーカイブすると目に入りにくくなり、<br>公開したままなのを忘れやすくなります。</p>
+            <div class="collab-modal-btns collab-modal-btns--column">
+                <button class="collab-modal-btn-primary" id="archiveShareOffBtn">共有をオフにしてアーカイブ</button>
+                <button class="collab-modal-btn-secondary" id="archiveShareKeepBtn">共有したままアーカイブ</button>
+                <button class="collab-modal-btn-secondary" id="archiveShareCancelBtn">やめる</button>
             </div>
         </div>
     </div>

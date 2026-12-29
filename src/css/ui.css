@@ -50,6 +50,22 @@
     pointer-events: none;
 }
 
+/* 操作ボタン付きのトーストだけ、クリックを受け付ける */
+.toast.toast--action {
+    pointer-events: auto;
+}
+.toast-action-btn {
+    margin-left: 16px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #8ec5ff;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
 .toast.show {
     opacity: 1;
     transform: translateX(-50%) translateY(0);

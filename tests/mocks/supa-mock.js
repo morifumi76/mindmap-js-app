@@ -141,6 +141,11 @@
             return Promise.resolve();
         },
 
+        setMapsArchived: function() {
+            record('setMapsArchived', arguments);
+            return Promise.resolve();
+        },
+
         enableShare: function(localId) {
             record('enableShare', arguments);
             shareCounter++;

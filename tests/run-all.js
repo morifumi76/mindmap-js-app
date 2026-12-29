@@ -29,19 +29,29 @@ const TEST_FILES = [
     'collab-ui.test.js',
     'owner-banner.test.js',
     'share-menu.test.js',
+    'archive.test.js',
     'screenshot.test.js',
     'collab-resync.test.js',
     'collab-structure-fuzz.test.js',
 ];
 
 function waitForServer(port, retries, done) {
-    http.get('http://localhost:' + port + '/local.html', function (res) {
-        res.resume();
-        done(null);
-    }).on('error', function (err) {
+    let settled = false; // 確認が済んだあとの切断（テスト終了時など）を、起動失敗と取り違えないための印
+    function retry(err) {
+        if (settled) return;
+        settled = true;
         if (retries <= 0) return done(err);
         setTimeout(function () { waitForServer(port, retries - 1, done); }, 200);
-    });
+    }
+    http.get({ host: 'localhost', port: port, path: '/local.html', agent: false }, function (res) {
+        res.resume();
+        res.on('error', retry);
+        res.on('end', function () {
+            if (settled) return;
+            settled = true;
+            done(null);
+        });
+    }).on('error', retry);
 }
 
 console.log('=== ビルド ===');

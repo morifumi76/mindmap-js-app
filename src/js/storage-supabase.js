@@ -263,6 +263,7 @@ async function loadUserData() {
             isPublic: m.is_public,
             shareId: m.share_id,
             allowCollab: !!m.allow_collab,
+            archived: !!m.archived,
             starred: !!(m.data && m.data._starred),
             starOrder: (m.data && m.data._starOrder) || 0
         });
@@ -278,7 +279,7 @@ async function loadUserData() {
             } catch(e) {}
             try { localStorage.setItem('mindmap-data-' + localId, JSON.stringify(m.data)); } catch(e) {}
         }
-        if (firstPageLocalId === null) firstPageLocalId = localId;
+        if (firstPageLocalId === null && !m.archived) firstPageLocalId = localId;
     }
 
     try { localStorage.setItem('mindmap-meta', JSON.stringify(metaList)); } catch(e) {}
@@ -387,6 +388,22 @@ async function deleteFolder(localId) {
     if (!uuid) return;
     await supabase.from('folders').delete().eq('id', uuid);
     localStorage.removeItem(FOLDER_KEY_PREFIX + localId);
+}
+
+// ---- Archive ----
+const ARCHIVE_CHUNK_SIZE = 50; // 1回の通信で更新する件数（URLが長くなりすぎるのを防ぐ）
+
+// アーカイブ状態をまとめて更新する。マップの中身（data 列）には触れないので、
+// 共同編集中のゲストの編集を上書きしない
+async function setMapsArchived(localIds, archived) {
+    const uuids = localIds.map(getSupabaseMapId);
+    if (uuids.some(uuid => !uuid)) throw new Error('Map not synced to Supabase yet');
+    for (let i = 0; i < uuids.length; i += ARCHIVE_CHUNK_SIZE) {
+        const chunk = uuids.slice(i, i + ARCHIVE_CHUNK_SIZE);
+        const { data, error } = await supabase.from('maps').update({ archived: !!archived }).in('id', chunk).select('id');
+        if (error) throw error;
+        if (data.length !== chunk.length) throw new Error('Some maps were not updated');
+    }
 }
 
 // ---- Share ----
@@ -548,6 +565,7 @@ window._supa = {
     deleteMap,
     saveFolder,
     deleteFolder,
+    setMapsArchived,
     enableShare,
     disableShare,
     getShareInfo,

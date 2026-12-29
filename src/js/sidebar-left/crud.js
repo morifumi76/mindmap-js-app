@@ -31,6 +31,7 @@ import {
     setLastActiveId
 } from '../storage.js';
 import { deepClone, isImeRelatedKey, showToast } from '../utils.js';
+import { pickNextPage } from './archive.js';
 import { renderMapList } from './render.js';
 import { clearSidebarSelection } from './selection.js';
 import { sidebarSelectedIds } from './state.js';
@@ -207,6 +208,12 @@ export function createSubFolder(parentFolderId) {
     }
 }
 
+// 一覧に見えていないアーカイブ済みマップも一緒に消えることを、削除の確認文に添える
+function getArchivedNote(metaList, pageIds) {
+    var count = metaList.filter(function(m) { return m.archived && pageIds.indexOf(m.id) !== -1; }).length;
+    return count > 0 ? '（うちアーカイブ済み ' + count + '個）' : '';
+}
+
 export function deleteFolder(folderId) {
     var metaList = getMetaList();
     var folderMeta = findMetaById(folderId);
@@ -246,7 +253,7 @@ export function deleteFolder(folderId) {
     } else {
         var parts = [];
         if (subFolderCount > 0) parts.push('サブフォルダ ' + subFolderCount + '個');
-        if (pageCount > 0)      parts.push('マップ ' + pageCount + '個');
+        if (pageCount > 0)      parts.push('マップ ' + pageCount + '個' + getArchivedNote(metaList, pagesToDelete));
         confirmMsg += '⚠ 中の ' + parts.join(' と ') + ' もすべて削除されます。\nこの操作は元に戻せません。';
     }
     if (!confirm(confirmMsg)) return;
@@ -276,11 +283,8 @@ export function deleteFolder(folderId) {
     }
 
     if (needSwitch) {
-        var remainingPages = newMeta.filter(function(m) { return m.type === 'page'; });
-        remainingPages.sort(function(a, b) { return (b.updatedAt || '').localeCompare(a.updatedAt || ''); });
-        if (remainingPages.length > 0) {
-            switchToMap(remainingPages[0].id);
-        }
+        var nextPage = pickNextPage(newMeta);
+        if (nextPage) switchToMap(nextPage.id);
     } else {
         renderMapList();
     }
@@ -308,9 +312,8 @@ export function deleteMapMultiple(mapIds) {
     var needSwitch = mapIds.indexOf(String(currentMapId)) !== -1;
     saveMetaList(newMeta);
     if (needSwitch) {
-        var remaining = newMeta.filter(function(m) { return m.type === 'page'; });
-        remaining.sort(function(a, b) { return (b.updatedAt || '').localeCompare(a.updatedAt || ''); });
-        if (remaining.length > 0) switchToMap(remaining[0].id);
+        var nextPage = pickNextPage(newMeta);
+        if (nextPage) switchToMap(nextPage.id);
     } else {
         renderMapList();
     }
@@ -359,7 +362,7 @@ export function deleteFolderMultiple(folderIds) {
     var confirmMsg = folderIds.length + '個のフォルダを削除しますか？\n\n';
     var parts = [];
     parts.push('フォルダ ' + totalFolderCount + '個（サブフォルダ含む）');
-    if (pageCount > 0) parts.push('マップ ' + pageCount + '個');
+    if (pageCount > 0) parts.push('マップ ' + pageCount + '個' + getArchivedNote(metaList, deletedPageIds));
     confirmMsg += '⚠ ' + parts.join(' と ') + ' をすべて削除します。\nこの操作は元に戻せません。';
     if (!confirm(confirmMsg)) return;
 
@@ -387,9 +390,8 @@ export function deleteFolderMultiple(folderIds) {
     }
 
     if (needSwitch) {
-        var remaining = newMeta.filter(function(m) { return m.type === 'page'; });
-        remaining.sort(function(a, b) { return (b.updatedAt || '').localeCompare(a.updatedAt || ''); });
-        if (remaining.length > 0) switchToMap(remaining[0].id);
+        var nextPage = pickNextPage(newMeta);
+        if (nextPage) switchToMap(nextPage.id);
     } else {
         renderMapList();
     }
@@ -508,11 +510,8 @@ export function deleteMap(mapId) {
 
     if (mapId === currentMapId) {
         // Switch to first available page
-        var remainingPages = newMeta.filter(function(m) { return m.type === 'page'; });
-        remainingPages.sort(function(a, b) { return (b.updatedAt || '').localeCompare(a.updatedAt || ''); });
-        if (remainingPages.length > 0) {
-            switchToMap(remainingPages[0].id);
-        }
+        var nextPage = pickNextPage(newMeta);
+        if (nextPage) switchToMap(nextPage.id);
     } else {
         renderMapList();
     }

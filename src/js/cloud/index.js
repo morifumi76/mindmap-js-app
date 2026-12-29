@@ -7,5 +7,6 @@ import './auth-ui.js';
 import './migration.js';
 import './share-dialog.js';
 import './owner-banner.js';
+import './share-archive.js';
 import './boot.js';
 

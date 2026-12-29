@@ -3,6 +3,7 @@ import { adjustCanvasForSidebars } from '../sidebar-right.js';
 import { ctxMenuTargetMapId, currentMapId, setCtxMenuTargetMapId } from '../state.js';
 import { findMetaById, getCollapseState, setCollapseState, toggleFavorite } from '../storage.js';
 import { showToast } from '../utils.js';
+import { archiveMaps, getArchiveTargets, restoreMaps } from './archive.js';
 import {
     createFolder,
     createNewMap,
@@ -148,6 +149,10 @@ export function initLeftSidebar() {
             } else {
                 deleteMap(targetId);
             }
+        } else if (action === 'archive') {
+            var targetMeta = findMetaById(targetId);
+            if (targetMeta && targetMeta.archived) restoreMaps(getArchiveTargets(targetId, false));
+            else archiveMaps(getArchiveTargets(targetId, true));
         } else if (action === 'share') {
             if (typeof window.showShareDialog === 'function') window.showShareDialog(targetId);
         }
@@ -168,6 +173,8 @@ export function initLeftSidebar() {
             createPageInFolder(targetId);
         } else if (action === 'folder-add-subfolder') {
             createSubFolder(targetId);
+        } else if (action === 'folder-archive') {
+            archiveMaps(getArchiveTargets(targetId, true));
         } else if (action === 'folder-delete') {
             // 複数選択中なら選択したフォルダを一括削除
             if (sidebarSelectedIds.size > 1 && sidebarSelectedIds.has(String(targetId))) {

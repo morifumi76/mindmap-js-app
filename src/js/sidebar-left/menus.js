@@ -1,6 +1,19 @@
 // 左サイドバー: コンテキストメニュー
 import { setCtxMenuTargetMapId } from '../state.js';
 import { findMetaById } from '../storage.js';
+import { getArchiveTargets } from './archive.js';
+
+// アーカイブ項目の文言を対象の件数に合わせる。対象が無ければ項目ごと隠す
+function updateArchiveItem(item, targetId, isFolder) {
+    var meta = findMetaById(targetId);
+    var restoring = !!(meta && meta.archived);
+    var count = getArchiveTargets(targetId, !restoring).length;
+    var countText = count > 1 ? count + '件を' : '';
+    var label = restoring ? '📤 ' + countText + '元に戻す' : '🗄 ' + countText + 'アーカイブ';
+    if (isFolder) label = '🗄 中身をすべてアーカイブ（' + count + '件）';
+    item.textContent = label;
+    item.style.display = count > 0 ? '' : 'none';
+}
 
 // ---- Context Menus ----
 export function showContextMenu(mapId, anchorEl) {
@@ -10,6 +23,7 @@ export function showContextMenu(mapId, anchorEl) {
     // Show share item only if logged in (Supabase available)
     var shareItem = cm.querySelector('[data-action="share"]');
     if (shareItem) shareItem.style.display = window._supa ? '' : 'none';
+    updateArchiveItem(cm.querySelector('[data-action="archive"]'), mapId, false);
     var rect = anchorEl.getBoundingClientRect();
     cm.style.top = rect.bottom + 4 + 'px';
     cm.style.left = rect.left + 'px';
@@ -34,6 +48,7 @@ export function showFolderContextMenu(folderId, anchorEl) {
     if (addSubfolderItem) addSubfolderItem.style.display = (meta && meta.isDefault) ? 'none' : '';
     if (deleteItem) deleteItem.style.display = (meta && meta.isDefault) ? 'none' : '';
 
+    updateArchiveItem(cm.querySelector('[data-action="folder-archive"]'), folderId, true);
     var rect = anchorEl.getBoundingClientRect();
     cm.style.top = rect.bottom + 4 + 'px';
     cm.style.left = rect.left + 'px';

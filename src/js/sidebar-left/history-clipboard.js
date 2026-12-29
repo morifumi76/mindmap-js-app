@@ -28,10 +28,21 @@ export function sidebarPushHistory() {
     sbState.historyPos = sbState.history.length - 1;
 }
 
+// 履歴に戻すとき、アーカイブ状態だけは今のものを保つ
+// （アーカイブは専用の「元に戻す」で扱う。ここで変えるとクラウドの状態とずれるため）
+function keepArchivedState(snapshot) {
+    var current = {};
+    getMetaList().forEach(function(m) { current[m.id] = !!m.archived; });
+    snapshot.forEach(function(m) {
+        if (m.type === 'page' && m.id in current) m.archived = current[m.id];
+    });
+    return snapshot;
+}
+
 export function sidebarUndo() {
     if (sbState.historyPos <= 0) { showToast('これ以上戻せません'); return; }
     sbState.historyPos--;
-    var snapshot = JSON.parse(sbState.history[sbState.historyPos]);
+    var snapshot = keepArchivedState(JSON.parse(sbState.history[sbState.historyPos]));
     saveMetaList(snapshot);
     var meta = findMetaById(currentMapId);
     if (!meta) {
@@ -46,7 +57,7 @@ export function sidebarUndo() {
 export function sidebarRedo() {
     if (sbState.historyPos >= sbState.history.length - 1) { showToast('やり直す操作がありません'); return; }
     sbState.historyPos++;
-    var snapshot = JSON.parse(sbState.history[sbState.historyPos]);
+    var snapshot = keepArchivedState(JSON.parse(sbState.history[sbState.historyPos]));
     saveMetaList(snapshot);
     var meta = findMetaById(currentMapId);
     if (!meta) {
