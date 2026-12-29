@@ -132,6 +132,9 @@ localHtml = localHtml.replace(/ *<div class="ctx-menu-item" data-action="share"[
 localHtml = localHtml.replace(/ {4}<!-- お守りバックアップ確認[\s\S]*?\n {4}<\/div>\n/, '');
 localHtml = localHtml.replace(/ {4}<!-- ゲストのニックネーム入力[\s\S]*?\n {4}<\/div>\n/, '');
 
+localHtml = localHtml.replace(/ {4}<!-- 共有オフの確認[\s\S]*?\n {4}<\/div>\n/, '');
+localHtml = localHtml.replace(/ {4}<!-- 共有ボタン：[^\n]*\n[\s\S]*?\n {4}<\/div>\n\n/, '');
+
 //   7) スクリーンショット機能（📷ボタン・選択ダイアログ）は当面クラウド版のみ。
 //      JS側は要素が無ければ何もしない（initScreenshot の早期return）
 localHtml = localHtml.replace(/ *<!-- スクリーンショット：[^\n]*\n *<div class="screenshot-control"[^\n]*<\/div>\n/, '');
@@ -144,6 +147,7 @@ const forbiddenInLocal = ['og:image', 'twitter:card', 'rel="canonical"', 'notion
     'mindmap.johosauce.com', 'id="setPasswordOverlay"', 'id="authOverlay"',
     'id="migrationOverlay"', 'id="shareOverlay"', 'id="readonlyBanner"',
     'id="backupConfirmOverlay"', 'id="nicknameOverlay"',
+    'id="shareControl"', 'id="shareOffConfirmOverlay"',
     'id="screenshotFloatBtn"', 'id="screenshotModalOverlay"'];
 for (const word of forbiddenInLocal) {
     if (localHtml.includes(word)) {

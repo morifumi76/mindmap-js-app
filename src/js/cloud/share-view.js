@@ -21,9 +21,9 @@ function enterReadOnlyMode() {
     hideOwnerOnlyUi();
 }
 
-// 左サイドバーと、閲覧者・ゲストには不要なお気に入り星ボタンを非表示にする
+// 左サイドバーと、閲覧者・ゲストには不要なお気に入り星ボタン・共有ボタンを非表示にする
 function hideOwnerOnlyUi() {
-    ['leftSidebar', 'leftSidebarHoverZone', 'leftSidebarFloatToggle', 'canvasStarBtn'].forEach(function(id) {
+    ['leftSidebar', 'leftSidebarHoverZone', 'leftSidebarFloatToggle', 'canvasStarBtn', 'shareControl'].forEach(function(id) {
         var el = document.getElementById(id);
         if (el) el.style.display = 'none';
     });

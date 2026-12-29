@@ -76,17 +76,15 @@ const { BASE_URL, CMD } = require('./helpers');
         return r.top >= 0 && r.bottom <= window.innerHeight && r.width > 0;
     });
     check('Container is visible within viewport', containerInView);
-    // 現行UI: ツールバーは「見えているキャンバス領域（左右サイドバーを除いた範囲）」の中央に配置
-    const centerInfo = await page.$eval('#canvasFloatBtns', el => {
-        const r = el.getBoundingClientRect();
-        const left = document.getElementById('leftSidebar');
-        const right = document.getElementById('sidebar');
-        const lw = (left && !left.classList.contains('collapsed')) ? left.offsetWidth : 0;
-        const rw = (right && !right.classList.contains('collapsed')) ? right.offsetWidth : 0;
-        const expected = lw + (window.innerWidth - lw - rw) / 2;
-        return { center: r.left + r.width / 2, expected: expected };
+    // 現行UI: ツールバーは左寄せ（左サイドバー、または閉じたときの開閉ボタンのすぐ右）
+    const leftGap = () => page.evaluate(() => {
+        const bar = document.getElementById('canvasFloatBtns').getBoundingClientRect();
+        const side = document.getElementById('leftSidebar');
+        const anchor = side.classList.contains('collapsed') ? document.getElementById('leftSidebarFloatToggle') : side;
+        return bar.left - anchor.getBoundingClientRect().right;
     });
-    check('Container is centered in the visible canvas area', Math.abs(centerInfo.center - centerInfo.expected) <= 2);
+    const gapOpen = await leftGap();
+    check('Container is left-aligned next to the left sidebar', gapOpen >= 8 && gapOpen <= 16);
     check('Container is flex', containerStyle.display === 'flex');
     check('Container z-index >= 601', containerStyle.zIndex >= 601);
 
@@ -117,25 +115,32 @@ const { BASE_URL, CMD } = require('./helpers');
     check('Highlight button bg is transparent', hlBtnBg === 'rgba(0, 0, 0, 0)');
 
     // ========================================
-    // 4. Both buttons shift when sidebar opens
+    // 4. 右サイドバーを開いても位置は変わらず、左サイドバーの開閉には追従する
     // ========================================
-    console.log('\n--- 4. Buttons shift with sidebar ---');
+    console.log('\n--- 4. Toolbar position with sidebars ---');
 
-    const center = () => page.$eval('#canvasFloatBtns', el => {
-        const r = el.getBoundingClientRect();
-        return r.left + r.width / 2;
-    });
-    const centerBefore = await center();
+    const barLeft = () => page.$eval('#canvasFloatBtns', el => el.getBoundingClientRect().left);
+    const leftBefore = await barLeft();
 
     await page.evaluate(() => window.openRightSidebar());
     await page.waitForTimeout(300);
-    const centerAfterOpen = await center();
-    check('Container shifts left when sidebar opens', centerAfterOpen < centerBefore - 5);
-
+    check('Container stays when right sidebar opens', Math.abs(await barLeft() - leftBefore) <= 1);
     await page.evaluate(() => window.closeRightSidebar());
     await page.waitForTimeout(300);
-    const centerAfterClose = await center();
-    check('Container returns to center after close', Math.abs(centerAfterClose - centerBefore) <= 2);
+
+    const wasCollapsed = await page.$eval('#leftSidebar', el => el.classList.contains('collapsed'));
+    const toggleLeft = async () => {
+        const collapsed = await page.$eval('#leftSidebar', el => el.classList.contains('collapsed'));
+        await page.click(collapsed ? '#leftSidebarFloatToggle' : '#leftSidebarToggle');
+        await page.waitForTimeout(400);
+    };
+    await toggleLeft();
+    const gapToggled = await leftGap();
+    check('Container follows left sidebar toggle', gapToggled >= 8 && gapToggled <= 16
+        && Math.abs(await barLeft() - leftBefore) > 50);
+    await toggleLeft();
+    check('Container returns after toggling back', Math.abs(await barLeft() - leftBefore) <= 1
+        && wasCollapsed === await page.$eval('#leftSidebar', el => el.classList.contains('collapsed')));
 
     // ========================================
     // 5. Grey-out color is warm gray (#C0B9B0)

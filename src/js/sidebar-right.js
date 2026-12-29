@@ -131,23 +131,49 @@ function updateSidebarFloatToggle() {
     } else {
         floatToggle.classList.remove('hidden');
     }
-    // Shift the floating buttons left when right sidebar is open
+    // 右サイドバーの開閉に合わせて、上部のボタン類を再配置する
     updateFloatBtnsPosition();
 }
 
-function updateFloatBtnsPosition() {
+var TOOLBAR_GAP = 12;        // ツールバーの左右に残す余白
+var LEFT_TOGGLE_SPACE = 40;  // 左サイドバーを閉じたときに出る開閉ボタンの幅＋余白
+var STAR_BTN_SPACE = 48;     // 星ボタンの幅＋右端の余白
+
+// 右上の共有ボタン（クラウド版のみ）が、左寄せのツールバーと重ならない並べ方を選ぶ。
+// 入りきらないときは「リンクをコピー」をアイコンだけに縮め、それでも無理なら2段目へ下げる
+function arrangeShareControl(toolbarRight, rightW) {
+    var share = document.getElementById('shareControl');
+    if (!share || share.offsetWidth === 0) return;
+    var body = document.body;
+    var starLeft = window.innerWidth - rightW - STAR_BTN_SPACE;
+    var fits = function() {
+        return toolbarRight + TOOLBAR_GAP <= starLeft - share.offsetWidth - TOOLBAR_GAP;
+    };
+    body.classList.remove('share-control-compact', 'share-control-below');
+    if (fits()) return;
+    body.classList.add('share-control-compact');
+    if (fits()) return;
+    body.classList.remove('share-control-compact');
+    body.classList.add('share-control-below');
+}
+
+export function updateFloatBtnsPosition() {
     var btnsContainer = document.getElementById('canvasFloatBtns');
     if (!btnsContainer) return;
     var rightSidebar = document.getElementById('sidebar');
     var leftSidebar = document.getElementById('leftSidebar');
     var rightW = (rightSidebar && !rightSidebar.classList.contains('collapsed')) ? rightSidebar.offsetWidth : 0;
     var leftW = (leftSidebar && !leftSidebar.classList.contains('collapsed')) ? leftSidebar.offsetWidth : 0;
-    // 表示中のキャンバス領域の中央にツールバーを置く。
+    // ツールバーは左サイドバーのすぐ右に左寄せで置く（閉じているときは開閉ボタンの右）。
     // 横方向は left だけを指定（right は指定しない）。両端を固定するとツールバーの幅が
     // 挟まれて潰れてしまうため、片側だけにして幅を中身ぶんに保つ（アイコンが縮まない）。
-    var centerX = leftW + (window.innerWidth - leftW - rightW) / 2;
-    btnsContainer.style.right = 'auto';
-    btnsContainer.style.left = centerX + 'px';
+    var leftToggle = document.getElementById('leftSidebarFloatToggle');
+    var toggleW = (leftToggle && leftToggle.offsetWidth > 0) ? LEFT_TOGGLE_SPACE : 0;
+    var toolbarLeft = leftW + toggleW + TOOLBAR_GAP;
+    btnsContainer.style.left = toolbarLeft + 'px';
+    // 右上の共有ボタン・参加者アイコンは、右サイドバーの幅だけ左へずらす（CSS側で参照）
+    document.body.style.setProperty('--right-sidebar-width', rightW + 'px');
+    arrangeShareControl(toolbarLeft + btnsContainer.offsetWidth, rightW);
 
     // 星ボタンの位置: 右上固定、サイドバー開時はその幅分左にずれる
     var starBtn = document.getElementById('canvasStarBtn');

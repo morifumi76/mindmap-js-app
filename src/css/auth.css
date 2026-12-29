@@ -614,28 +614,6 @@ body.collab-guest-mode .collab-avatars {
     background: #d9730d;
 }
 
-/* 「URLをコピー」ボタン：帯の色に合わせた白抜きの小ボタン（文言の右隣） */
-.owner-share-banner-copy {
-    margin-left: 12px;
-    height: 22px;
-    padding: 0 10px;
-    border: 1px solid rgba(255, 255, 255, 0.85);
-    border-radius: 4px;
-    background: transparent;
-    color: #ffffff;
-    font-family: inherit;
-    font-size: 12px;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background 0.12s;
-}
-.owner-share-banner-copy:hover {
-    background: rgba(255, 255, 255, 0.18);
-}
-.owner-share-banner-copy:active {
-    background: rgba(255, 255, 255, 0.3);
-}
-
 /* バナー表示中はバナーの高さぶん上部の固定要素を下げる
    （閲覧専用モード・ゲスト参加中と同じレイアウト調整。
    オーナー画面は左サイドバーやスターボタン等も表示されるため対象が多い） */
@@ -662,8 +640,132 @@ body.owner-share-mode .canvas-float-btns {
 body.owner-share-mode .canvas-star-btn {
     top: 44px;
 }
+/* 参加者アイコンは右上の共有ボタンの下に並べる */
 body.owner-share-mode .collab-avatars {
+    top: 92px;
+    right: calc(14px + var(--right-sidebar-width, 0px));
+}
+body.owner-share-mode .share-control {
     top: 44px;
+}
+body.owner-share-mode.share-control-below .share-control {
+    top: 88px;
+}
+body.owner-share-mode.share-control-below .collab-avatars {
+    top: 136px;
+}
+
+/* ========================================
+   右上の共有ボタン（星ボタンの左）
+   共有中の色は上部の帯・マップ名の色分けと統一（data-mode で切り替え）
+   ======================================== */
+.share-control {
+    position: fixed;
+    top: 12px;
+    right: calc(56px + var(--right-sidebar-width, 0px));
+    display: flex;
+    gap: 8px;
+    z-index: 660; /* 参加者アイコン（650）より前面にメニューを出す */
+    font-family: 'Meiryo UI', Meiryo, sans-serif;
+    user-select: none;
+}
+/* 幅が足りないとき: リンクボタンをアイコンだけに縮める → それでも無理なら星ボタンの下へ */
+body.share-control-compact .share-link-label {
+    display: none;
+}
+body.share-control-below .share-control {
+    top: 56px;
+    right: calc(12px + var(--right-sidebar-width, 0px));
+}
+.share-control-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 8px;
+    background: #fff;
+    color: #37352f;
+    font-family: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.04);
+    transition: background 0.12s;
+}
+.share-control-btn:hover {
+    background: #f0f0ee;
+}
+.share-control-btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+/* リンクは共有中だけコピーできる（オフの間はURLが無い） */
+.share-control:not([data-mode="share"]):not([data-mode="collab"]) .share-link-btn {
+    display: none;
+}
+.share-control[data-mode="share"] .share-menu-btn {
+    background: #1a73e8;
+    color: #fff;
+}
+.share-control[data-mode="collab"] .share-menu-btn {
+    background: #d9730d;
+    color: #fff;
+}
+.share-menu-wrap {
+    position: relative;
+}
+.share-menu {
+    display: none;
+    position: absolute;
+    top: 42px;
+    right: 0;
+    width: 230px;
+    padding: 4px;
+    box-sizing: border-box;
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.16), 0 0 0 1px rgba(0,0,0,0.05);
+}
+.share-menu.show {
+    display: block;
+}
+.share-menu-item {
+    position: relative;
+    display: block;
+    width: 100%;
+    padding: 7px 10px 7px 30px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.share-menu-item:hover,
+.share-menu-item:focus {
+    background: #f0f0ee;
+    outline: none;
+}
+.share-menu-item[aria-checked="true"]::before {
+    content: '✓';
+    position: absolute;
+    left: 11px;
+    top: 7px;
+    font-size: 13px;
+    color: #37352f;
+}
+.share-menu-item-title {
+    display: block;
+    font-size: 13px;
+    color: #37352f;
+}
+.share-menu-item-desc {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    color: #787774;
 }
 
 /* ========================================
@@ -756,6 +858,7 @@ body.owner-share-mode .collab-avatars {
 }
 .collab-modal-btn-primary,
 .collab-modal-btn-secondary {
+    white-space: nowrap;
     padding: 8px 22px;
     font-size: 13px;
     font-family: 'Meiryo UI', Meiryo, sans-serif;

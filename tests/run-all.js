@@ -28,6 +28,7 @@ const TEST_FILES = [
     'collab.test.js',
     'collab-ui.test.js',
     'owner-banner.test.js',
+    'share-menu.test.js',
     'screenshot.test.js',
     'collab-resync.test.js',
     'collab-structure-fuzz.test.js',
