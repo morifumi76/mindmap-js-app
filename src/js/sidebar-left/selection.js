@@ -25,7 +25,12 @@ export function sidebarRangeSelect(targetId) {
         updateSidebarSelectionDisplay();
         return;
     }
-    var items = Array.from(document.querySelectorAll('#mapList .map-item'));
+    // お気に入りのマップは2箇所に表示されるため、起点を選んだ側の欄だけで範囲を数える
+    // （混ぜると、お気に入り欄から通常の欄までの無関係な項目まで選ばれてしまう）
+    var inFav = sbState.lastSelectedInFav === true;
+    var items = Array.from(document.querySelectorAll('#mapList .map-item')).filter(function(el) {
+        return (el.dataset.inFav === 'true') === inFav;
+    });
     var ids = items.map(function(el) { return el.dataset.mapId; });
     var ai = ids.indexOf(sbState.anchorId);
     var ti = ids.indexOf(targetId);

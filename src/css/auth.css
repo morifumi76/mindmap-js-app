@@ -856,6 +856,9 @@ body.share-control-below .share-control {
     gap: 10px;
     justify-content: center;
 }
+.collab-modal-btns--column {
+    flex-direction: column;
+}
 .collab-modal-btn-primary,
 .collab-modal-btn-secondary {
     white-space: nowrap;

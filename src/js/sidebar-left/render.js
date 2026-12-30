@@ -1,6 +1,7 @@
 // 左サイドバー: マップ一覧ツリーの描画
 import { currentMapId } from '../state.js';
 import { findMetaById, getCollapseState, getMetaList, getSortMode, setCollapseState } from '../storage.js';
+import { archiveMaps, getArchiveTargets, getPagesInFolder } from './archive.js';
 import { startInlineRename, switchToMap } from './crud.js';
 import { clearMapDragIndicators, handleFavDrop, handleMapDrop } from './dnd.js';
 import { showContextMenu, showFolderContextMenu } from './menus.js';
@@ -15,8 +16,14 @@ export function renderMapList() {
     var sortMode = getSortMode();
     var collapseState = getCollapseState();
 
-    var folders = metaList.filter(function(m) { return m.type === 'folder'; });
-    var pages = metaList.filter(function(m) { return m.type === 'page'; });
+    // 中のマップがすべてアーカイブ済みのフォルダは隠す（もともと空のフォルダは表示する）
+    var folders = metaList.filter(function(m) {
+        if (m.type !== 'folder') return false;
+        var inner = getPagesInFolder(metaList, m.id);
+        return inner.length === 0 || inner.some(function(p) { return !p.archived; });
+    });
+    var pages = metaList.filter(function(m) { return m.type === 'page' && !m.archived; });
+    var archivedPages = metaList.filter(function(m) { return m.type === 'page' && m.archived; });
 
     // お気に入りページを抽出し、starOrder 順にソート（アルファベットソートの影響を受けない）
     var starredPages = pages.filter(function(p) { return p.starred; });
@@ -144,11 +151,52 @@ export function renderMapList() {
     }
 
     renderFolderChildren(null, 0);
+    renderArchiveSection(list, archivedPages);
     updateSidebarSelectionDisplay();
     updateCanvasStarBtn();
     // オーナー画面の共有状態バナーを同期（クラウド版のみ登録される。マップ切替・
     // 共有トグル・初期表示のすべてがここを通るため、この1箇所で網羅できる）
     if (typeof window._updateOwnerShareBanner === 'function') window._updateOwnerShareBanner();
+}
+
+// --- アーカイブ欄（一番下・初期状態は閉じる。見出しへのドロップでもアーカイブできる） ---
+var ARCHIVE_OPEN_KEY = 'mindmap-archive-open';
+
+function renderArchiveSection(list, archivedPages) {
+    var isOpen = localStorage.getItem(ARCHIVE_OPEN_KEY) === '1';
+    var header = document.createElement('div');
+    header.id = 'archiveHeader';
+    header.className = 'map-section-header map-section-header--collapsible';
+    header.innerHTML = '<span class="map-section-toggle">' + (isOpen ? '▼' : '►') + '</span> アーカイブ（' + archivedPages.length + '）';
+    header.title = isOpen ? '折りたたむ' : '展開';
+    header.addEventListener('click', function() {
+        try { localStorage.setItem(ARCHIVE_OPEN_KEY, isOpen ? '0' : '1'); } catch(e) {}
+        renderMapList();
+    });
+    header.addEventListener('dragover', function(e) {
+        if (!mapDragState.draggingId) return;
+        e.preventDefault();
+        clearMapDragIndicators();
+        mapDragState.dropTarget = null;
+        header.classList.add('drag-over-into');
+    });
+    header.addEventListener('dragleave', function() { header.classList.remove('drag-over-into'); });
+    header.addEventListener('drop', function(e) {
+        e.preventDefault();
+        header.classList.remove('drag-over-into');
+        if (mapDragState.draggingId) archiveMaps(getArchiveTargets(mapDragState.draggingId, true));
+    });
+    list.appendChild(header);
+    if (!isOpen) return;
+
+    archivedPages.sort(function(a, b) { return (b.updatedAt || '').localeCompare(a.updatedAt || ''); });
+    archivedPages.forEach(function(page) {
+        var el = createPageElement(page, String(page.id) === String(currentMapId), false, 0);
+        el.classList.add('archived-item');
+        var folder = page.folderId ? findMetaById(page.folderId) : null;
+        el.title = '元の場所: ' + (folder ? folder.name : 'プライベート');
+        list.appendChild(el);
+    });
 }
 
 function createFolderElement(folder, hasPages, isCollapsed, isDndEnabled, depth, containsActive) {

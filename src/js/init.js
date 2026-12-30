@@ -47,6 +47,7 @@ import {
     handleKeyDown
 } from './keyboard.js';
 import { initCanvasInteraction, initZoomControl, syncToggleButtons } from './canvas-interaction.js';
+import { pickNextPage } from './sidebar-left/archive.js';
 import { adjustCanvasForSidebars, initSidebar, renderSidebarTree, updateFloatBtnsPosition } from './sidebar-right.js';
 import { initLeftSidebar } from './sidebar-left/events.js';
 import { renderMapList } from './sidebar-left/render.js';
@@ -74,9 +75,7 @@ export function init() {
     } else if (lastId && findMetaById(lastId) && findMetaById(lastId).type === 'page') {
         setCurrentMapId(lastId);
     } else if (pages.length > 0) {
-        // Sort by updatedAt desc, pick first
-        pages.sort(function(a, b) { return (b.updatedAt || '').localeCompare(a.updatedAt || ''); });
-        setCurrentMapId(pages[0].id);
+        setCurrentMapId(pickNextPage(pages).id);
     } else {
         // ページが一つもないとき：トップレベル（folderId = null）に新規ページを作成する
         var newId = getNextMapId();

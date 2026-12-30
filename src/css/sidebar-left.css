@@ -420,6 +420,15 @@
     flex-shrink: 0;
 }
 
+/* アーカイブ欄（見出しはドロップ先にもなる） */
+.map-section-header.drag-over-into {
+    background: rgba(74, 144, 217, 0.12);
+    color: #37352f;
+}
+.map-item.archived-item .map-item-name {
+    opacity: 0.6;
+}
+
 /* Context menu – Notion style */
 .ctx-menu {
     position: fixed;

@@ -26,14 +26,26 @@ export function escapeHtmlWithBreaks(s) {
     return escapeHtml(s).replace(/\n/g, '<br>');
 }
 
-export function showToast(message, duration) {
+// action: { label, onClick } を渡すと、押せるボタンを右に付ける（「元に戻す」など）
+export function showToast(message, duration, action) {
     duration = duration || 2000;
     const toast = document.getElementById('toast');
     toast.textContent = message;
+    toast.classList.toggle('toast--action', !!action);
+    if (action) {
+        const btn = document.createElement('button');
+        btn.className = 'toast-action-btn';
+        btn.textContent = action.label;
+        btn.addEventListener('click', function() {
+            toast.classList.remove('show', 'toast--action');
+            action.onClick();
+        });
+        toast.appendChild(btn);
+    }
     toast.classList.add('show');
     clearTimeout(toast._tid);
     toast._tid = setTimeout(function() {
-        toast.classList.remove('show');
+        toast.classList.remove('show', 'toast--action');
     }, duration);
 }
 
