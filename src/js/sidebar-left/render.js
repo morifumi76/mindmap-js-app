@@ -1,5 +1,6 @@
 // 左サイドバー: マップ一覧ツリーの描画
 import { currentMapId } from '../state.js';
+import { refreshSearch } from '../search/index.js';
 import { findMetaById, getCollapseState, getMetaList, getSortMode, setCollapseState } from '../storage.js';
 import { archiveMaps, getArchiveTargets, getPagesInFolder } from './archive.js';
 import { startInlineRename, switchToMap } from './crud.js';
@@ -154,6 +155,7 @@ export function renderMapList() {
     renderArchiveSection(list, archivedPages);
     updateSidebarSelectionDisplay();
     updateCanvasStarBtn();
+    refreshSearch();
     // オーナー画面の共有状態バナーを同期（クラウド版のみ登録される。マップ切替・
     // 共有トグル・初期表示のすべてがここを通るため、この1箇所で網羅できる）
     if (typeof window._updateOwnerShareBanner === 'function') window._updateOwnerShareBanner();

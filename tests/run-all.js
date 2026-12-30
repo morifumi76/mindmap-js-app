@@ -30,6 +30,7 @@ const TEST_FILES = [
     'owner-banner.test.js',
     'share-menu.test.js',
     'archive.test.js',
+    'search.test.js',
     'screenshot.test.js',
     'collab-resync.test.js',
     'collab-structure-fuzz.test.js',

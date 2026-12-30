@@ -472,3 +472,148 @@
     background: rgba(229,57,53,0.04);
 }
 
+
+/* ---- 検索 ---- */
+.map-search {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 6px 0 8px;
+    margin: 2px 0 6px 0;
+    height: 28px;
+    background: #fff;
+    border: 1px solid rgba(0,0,0,0.12);
+    border-radius: 6px;
+    flex-shrink: 0;
+}
+
+.map-search:focus-within {
+    border-color: var(--primary-color);
+}
+
+.map-search-icon {
+    font-size: 11px;
+}
+
+.map-search-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    outline: none;
+    background: transparent;
+    font-family: var(--font-family);
+    font-size: 13px;
+    color: #37352f;
+}
+
+.map-search-input::placeholder {
+    color: #91918e;
+}
+
+.map-search-clear {
+    border: none;
+    background: transparent;
+    font-size: 11px;
+    color: #6b6b68;
+    padding: 4px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.map-search-clear:hover {
+    background: rgba(0,0,0,0.06);
+}
+
+.left-sidebar-list[hidden],
+.map-search-clear[hidden] {
+    display: none;
+}
+
+.search-summary {
+    padding: 4px 12px 8px;
+    font-size: 12px;
+    color: #6b6b68;
+}
+
+.search-archive-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 4px;
+    cursor: pointer;
+}
+
+.search-archive-hint {
+    margin-top: 4px;
+    color: #37352f;
+}
+
+.search-map,
+.search-node {
+    display: block;
+    width: calc(100% - 8px);
+    margin: 1px 4px;
+    padding: 4px 8px;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    font-family: var(--font-family);
+    font-size: 13px;
+    line-height: 1.45;
+    color: #37352f;
+    text-align: left;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+}
+
+.search-map {
+    margin-top: 8px;
+}
+
+.search-map.active {
+    background: rgba(0,0,0,0.05);
+}
+
+.search-map:hover,
+.search-node:hover {
+    background: rgba(0,0,0,0.07);
+}
+
+.search-map:focus-visible,
+.search-node:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+}
+
+.search-map-name {
+    display: block;
+    font-weight: 600;
+}
+
+.search-map-folder {
+    display: block;
+    font-size: 11px;
+    color: #6b6b68;
+}
+
+.search-node {
+    padding-left: 24px;
+    max-height: calc(1.45em * 3 + 8px);
+    overflow: hidden;
+}
+
+.search-node-path {
+    color: #6b6b68;
+}
+
+.search-results mark {
+    background: #fbe08a;
+    color: inherit;
+    border-radius: 2px;
+}
+
+.search-more {
+    padding: 8px 12px;
+    font-size: 12px;
+    color: #6b6b68;
+}
