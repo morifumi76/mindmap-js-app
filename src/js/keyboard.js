@@ -149,10 +149,10 @@ export function handleKeyDown(e) {
     var isMac = /Mac/.test(navigator.platform);
     var cmdKey = isMac ? e.metaKey : e.ctrlKey;
 
-    // ツリーナビのテキスト編集欄にフォーカスがある間は、アプリのショートカットを一切処理せず
+    // ツリーナビのテキスト編集欄・検索欄・検索結果にフォーカスがある間は、アプリのショートカットを一切処理せず
     // ブラウザ標準の入力（文字入力・削除・コピー/ペースト・Undo/Redo）に任せる
     var activeEl = document.activeElement;
-    if (activeEl && activeEl.id === 'sidebarTreeEditor') {
+    if (activeEl && (activeEl.id === 'sidebarTreeEditor' || activeEl.closest('.map-search, #searchResults'))) {
         return;
     }
 

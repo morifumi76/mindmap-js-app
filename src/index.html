@@ -64,10 +64,16 @@
                         <span class="sort-toggle-slider"></span>
                     </label>
                 </div>
+                <div class="map-search">
+                    <span class="map-search-icon" aria-hidden="true">🔍</span>
+                    <input type="text" id="mapSearchInput" class="map-search-input" placeholder="検索" title="すべてのマップから探す（⌘⌥F）" aria-label="すべてのマップから探す" autocomplete="off" spellcheck="false">
+                    <button type="button" id="mapSearchClear" class="map-search-clear" title="検索をやめる（Esc）" aria-label="検索をやめる" hidden>✕</button>
+                </div>
                 <button class="left-sidebar-new-btn" id="newMapBtn">＋ 新規作成</button>
                 <div class="left-sidebar-separator"></div>
             </div>
             <div class="left-sidebar-list" id="mapList"></div>
+            <div class="left-sidebar-list search-results" id="searchResults" hidden></div>
             <div class="left-sidebar-footer" id="leftSidebarFooter" style="display:none">
                 <button class="logout-btn" id="logoutBtn">ログアウト</button>
                 <a class="footer-info-link"

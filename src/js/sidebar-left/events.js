@@ -26,6 +26,7 @@ import {
     sidebarUndo
 } from './history-clipboard.js';
 import { showAreaContextMenu } from './menus.js';
+import { clearSearch, initSearch } from '../search/index.js';
 import { closeLeftSidebar, openLeftSidebar } from './panel.js';
 import { renderMapList } from './render.js';
 import { clearSidebarSelection, sidebarRangeSelect, updateSidebarSelectionDisplay } from './selection.js';
@@ -106,9 +107,12 @@ export function initLeftSidebar() {
         }
     });
 
+    initSearch();
+
     // New map button
     document.getElementById('newMapBtn').addEventListener('click', function(e) {
         e.stopPropagation();
+        clearSearch(); // 一覧に戻し、作ったマップの名前を入力できるようにする
         createNewMap();
     });
 
