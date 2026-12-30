@@ -102,14 +102,19 @@ async function testLocal(browser) {
     await h.openMenu(10);
     assert(await h.label('folder-archive') === '🗄 中身をすべてアーカイブ（2件）', 'フォルダの件数が出る');
     await h.pick('folder-archive');
-    assert(!await h.shown(10) && await h.shown(20), '中身を全部しまったフォルダは隠れ、空フォルダは残る');
+    assert(await h.shown(10) && await h.shown(20), '中身を全部しまってもフォルダは残る');
+    await h.openMenu(15);
+    await h.pick('archive');
+    assert((await h.archived()).includes('15') && await h.shown(30) && await h.shown(31), '1つしかないマップをしまっても、フォルダと子フォルダは残る');
+    await h.openMenu(15);
+    await h.pick('archive');
     await h.openMenu(30);
     await h.pick('folder-archive');
-    assert((await h.archived()).includes('15') && !await h.shown(30), '子フォルダの中のマップも入る');
+    assert((await h.archived()).includes('15') && await h.shown(30), '子フォルダの中のマップも入り、フォルダは残る');
     await h.openMenu(11);
     await h.pick('archive');
     const folderId = await page.$eval(h.item(11), el => el.dataset.folderId);
-    assert(await h.shown(10) && folderId === '10', '1件戻すとフォルダも戻り、元の場所に入る');
+    assert(await h.shown(10) && folderId === '10', '1件戻すと元のフォルダに入る');
 
     console.log('\n=== Test 5: フォルダ削除の確認にアーカイブ済みの件数が出る ===');
     let confirmText = '';
