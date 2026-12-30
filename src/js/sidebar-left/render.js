@@ -2,7 +2,7 @@
 import { currentMapId } from '../state.js';
 import { refreshSearch } from '../search/index.js';
 import { findMetaById, getCollapseState, getMetaList, getSortMode, setCollapseState } from '../storage.js';
-import { archiveMaps, getArchiveTargets, getPagesInFolder } from './archive.js';
+import { archiveMaps, getArchiveTargets } from './archive.js';
 import { startInlineRename, switchToMap } from './crud.js';
 import { clearMapDragIndicators, handleFavDrop, handleMapDrop } from './dnd.js';
 import { showContextMenu, showFolderContextMenu } from './menus.js';
@@ -17,12 +17,8 @@ export function renderMapList() {
     var sortMode = getSortMode();
     var collapseState = getCollapseState();
 
-    // 中のマップがすべてアーカイブ済みのフォルダは隠す（もともと空のフォルダは表示する）
-    var folders = metaList.filter(function(m) {
-        if (m.type !== 'folder') return false;
-        var inner = getPagesInFolder(metaList, m.id);
-        return inner.length === 0 || inner.some(function(p) { return !p.archived; });
-    });
+    // フォルダは、中のマップがすべてアーカイブ済みでも残す（続けて使う置き場所のため）
+    var folders = metaList.filter(function(m) { return m.type === 'folder'; });
     var pages = metaList.filter(function(m) { return m.type === 'page' && !m.archived; });
     var archivedPages = metaList.filter(function(m) { return m.type === 'page' && m.archived; });
 
