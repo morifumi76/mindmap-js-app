@@ -172,12 +172,11 @@
     letter-spacing: -0.5px;
 }
 
-/* Floating top-center button area */
+/* 上部のツールバー（左寄せ。left は sidebar-right.js が左サイドバーの幅に合わせて指定） */
 .canvas-float-btns {
     position: fixed;
     top: 14px;
-    left: 50%;
-    transform: translateX(-50%);
+    left: 12px;
     display: flex;
     align-items: center;
     gap: 8px;
@@ -291,7 +290,7 @@
     text-underline-offset: 2px;
 }
 
-/* ノード接続ボタン（🔗の右隣） */
+/* ノード接続ボタン（リンク挿入ボタンの右隣） */
 .connect-control {
     display: flex;
     align-items: center;

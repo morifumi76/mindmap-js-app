@@ -115,6 +115,28 @@
     <!-- Floating 🌲 toggle for right sidebar (always visible unless sidebar is open) -->
     <button class="sidebar-float-toggle" id="sidebarFloatToggle" title="ツリーナビを開く">🌲</button>
 
+    <!-- 共有ボタン：星ボタンの左。今開いているマップの共有状態を切り替える（ローカル版では build.js が削除） -->
+    <div class="share-control" id="shareControl">
+        <button class="share-control-btn share-link-btn" id="shareLinkBtn" title="共有リンクをコピー" aria-label="共有リンクをコピー"><span class="share-link-icon">🔗</span><span class="share-link-label">リンクをコピー</span></button>
+        <div class="share-menu-wrap">
+            <button class="share-control-btn share-menu-btn" id="shareMenuBtn" title="共有の設定" aria-haspopup="menu" aria-expanded="false"><span class="share-menu-label">共有</span><span class="share-menu-arrow" aria-hidden="true">▾</span></button>
+            <div class="share-menu" id="shareMenu" role="menu" aria-label="共有の設定">
+                <button class="share-menu-item" role="menuitemradio" data-mode="off" aria-checked="true">
+                    <span class="share-menu-item-title">オフ</span>
+                    <span class="share-menu-item-desc">自分だけが見られる</span>
+                </button>
+                <button class="share-menu-item" role="menuitemradio" data-mode="share" aria-checked="false">
+                    <span class="share-menu-item-title">共有</span>
+                    <span class="share-menu-item-desc">URLを知っている人が見られる</span>
+                </button>
+                <button class="share-menu-item" role="menuitemradio" data-mode="collab" aria-checked="false">
+                    <span class="share-menu-item-title">共同編集</span>
+                    <span class="share-menu-item-desc">URLを知っている人が編集できる</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Canvas star button (top-right): お気に入りトグル -->
     <button class="canvas-star-btn" id="canvasStarBtn" title="お気に入りに追加">☆</button>
 
@@ -187,7 +209,7 @@
         </div>
     </div>
 
-    <!-- Floating action buttons (top-center of canvas) -->
+    <!-- Floating action buttons (top-left of canvas) -->
     <div class="canvas-float-btns" id="canvasFloatBtns">
         <!-- スクリーンショット：マップ全体を1枚の画像に（ローカル版では build.js が削除） -->
         <div class="screenshot-control" id="screenshotControl"><button class="float-action-btn screenshot-float-btn" id="screenshotFloatBtn" title="マップ全体を画像にする" aria-label="スクリーンショット">📷</button></div>
@@ -226,7 +248,14 @@
             <button class="float-action-btn float-redtext-btn" id="redTextFloatBtn" title="赤文字 (Option+A)">A</button>
         </div>
         <div class="link-control">
-            <button class="float-action-btn float-link-btn" id="linkFloatBtn" title="リンクを挿入 (Option+Cmd+K)" aria-label="リンクを挿入" disabled>🔗</button>
+            <button class="float-action-btn float-link-btn" id="linkFloatBtn" title="選択したノードにリンクを貼る (Option+Cmd+K)" aria-label="選択したノードにリンクを貼る" disabled>
+                <!-- 下線付きの青い「A」＋右上の矢印（文字にリンクを貼る。共有リンクの🔗と区別する） -->
+                <svg viewBox="0 0 28 28" width="28" height="28" aria-hidden="true" fill="none" stroke="#0563C1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M7 19 L11.5 8 L16 19 M8.7 15.2 H14.3"/>
+                    <path d="M6 22.5 H17"/>
+                    <path d="M18 11.5 L22.5 7 M19 7 H22.5 V10.5" stroke-width="1.6"/>
+                </svg>
+            </button>
         </div>
         <div class="connect-control">
             <button class="float-action-btn float-connect-btn" id="connectFloatBtn" title="ノードを接続" aria-label="ノードを接続">
@@ -394,6 +423,19 @@
             <div class="collab-modal-btns">
                 <button class="collab-modal-btn-primary" id="backupYesBtn">はい</button>
                 <button class="collab-modal-btn-secondary" id="backupNoBtn">いいえ</button>
+                <button class="collab-modal-btn-secondary" id="backupCancelBtn">やめる</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 共有オフの確認（右上の共有ボタンで「オフ」を選んだとき） -->
+    <div id="shareOffConfirmOverlay" class="collab-modal-overlay">
+        <div class="collab-modal-card">
+            <h2 class="collab-modal-title">共有をオフにしますか？</h2>
+            <p class="collab-modal-desc">今のURLではこのマップを見られなくなります。<br>もう一度共有すると、新しいURLに変わります。</p>
+            <div class="collab-modal-btns">
+                <button class="collab-modal-btn-primary" id="shareOffYesBtn">オフにする</button>
+                <button class="collab-modal-btn-secondary" id="shareOffNoBtn">やめる</button>
             </div>
         </div>
     </div>

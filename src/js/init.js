@@ -47,7 +47,7 @@ import {
     handleKeyDown
 } from './keyboard.js';
 import { initCanvasInteraction, initZoomControl, syncToggleButtons } from './canvas-interaction.js';
-import { adjustCanvasForSidebars, initSidebar, renderSidebarTree } from './sidebar-right.js';
+import { adjustCanvasForSidebars, initSidebar, renderSidebarTree, updateFloatBtnsPosition } from './sidebar-right.js';
 import { initLeftSidebar } from './sidebar-left/events.js';
 import { renderMapList } from './sidebar-left/render.js';
 
@@ -108,6 +108,7 @@ export function init() {
         document.getElementById('expandAllBtn').addEventListener('click', expandAllNodes);
         document.getElementById('collapseAllBtn').addEventListener('click', collapseAllNodes);
         initScreenshot();
+        window.addEventListener('resize', updateFloatBtnsPosition);
 
         // 高速モードトグル：localStorageから初期状態を反映し、クリックで切り替え
         var fastToggle = document.getElementById('fastModeToggle');

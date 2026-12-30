@@ -409,7 +409,8 @@ async function enableShare(localId) {
 async function disableShare(localId) {
     const uuid = getSupabaseMapId(localId);
     if (!uuid) return;
-    await supabase.from('maps').update({ is_public: false }).eq('id', uuid);
+    const { error } = await supabase.from('maps').update({ is_public: false }).eq('id', uuid);
+    if (error) throw error; // 公開されたままなのに「オフ」と表示されるのを防ぐ
 }
 
 async function getShareInfo(localId) {

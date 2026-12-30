@@ -74,29 +74,28 @@ function assert(cond, msg) {
     assert(leftSidebarTop === '32px', '左サイドバーも下がる: ' + leftSidebarTop);
 
     // ========================================
-    // Test 2b: 青帯の「URLをコピー」ボタン
+    // Test 2b: 右上の「リンクをコピー」ボタン
     // ========================================
-    console.log('\n=== Test 2b: 青帯のURLをコピー ===');
+    console.log('\n=== Test 2b: 共有中のリンクをコピー ===');
     const dialogUrl = await page.$eval('#shareUrlInput', el => el.value);
     assert(/\/share\/[^/]+$/.test(dialogUrl), '共有ダイアログに共有URLが出ている: ' + dialogUrl);
-    const btnLabel = await page.$eval('#ownerShareCopyBtn', el => el.textContent);
-    assert(btnLabel === 'URLをコピー', 'ボタンの文字が「URLをコピー」: ' + btnLabel);
-    const nextToText = await page.$eval('#ownerShareCopyBtn', el => el.previousElementSibling.className);
-    assert(nextToText === 'owner-share-banner-text', 'ボタンは文言の右隣にある');
+    assert(!await page.$('#ownerShareBanner button'), '帯にはボタンがなく、状態のお知らせだけ');
+    const getLabel = () => page.$eval('#shareLinkBtn', el => el.textContent);
+    assert(await getLabel() === '🔗リンクをコピー', '右上に「リンクをコピー」が出る: ' + await getLabel());
     await page.click('#shareCloseBtn');
     await page.waitForTimeout(200);
     await page.evaluate(() => navigator.clipboard.writeText(''));
-    await page.click('#ownerShareCopyBtn');
+    await page.click('#shareLinkBtn');
     await page.waitForTimeout(300);
     let clip = await page.evaluate(() => navigator.clipboard.readText());
     assert(clip === dialogUrl, '共有ダイアログと同じURLがコピーされる: ' + clip);
     const toastText = await page.$eval('#toast', el => el.textContent);
-    assert(toastText === 'URLをコピーしました', 'トーストが出る: ' + toastText);
-    let copiedLabel = await page.$eval('#ownerShareCopyBtn', el => el.textContent);
-    assert(copiedLabel === '✓ コピーしました', 'ボタンが「✓ コピーしました」に変わる: ' + copiedLabel);
+    assert(toastText === '共有リンクをコピーしました', 'トーストが出る: ' + toastText);
+    let copiedLabel = await page.$eval('#shareLinkBtn', el => el.textContent);
+    assert(copiedLabel === '✓コピーしました', 'ボタンが「✓ コピーしました」に変わる: ' + copiedLabel);
     await page.waitForTimeout(2200);
-    copiedLabel = await page.$eval('#ownerShareCopyBtn', el => el.textContent);
-    assert(copiedLabel === 'URLをコピー', '2秒後に「URLをコピー」へ戻る: ' + copiedLabel);
+    copiedLabel = await page.$eval('#shareLinkBtn', el => el.textContent);
+    assert(copiedLabel === '🔗リンクをコピー', '2秒後に「リンクをコピー」へ戻る: ' + copiedLabel);
     await page.evaluate(() => window.showShareDialog(1));
     await page.waitForTimeout(600);
 
@@ -114,14 +113,14 @@ function assert(cond, msg) {
     const orangeBg = await page.$eval('#ownerShareBanner', el => getComputedStyle(el).backgroundColor);
     assert(orangeBg === 'rgb(217, 115, 13)', 'バナーがオレンジ #d9730d: ' + orangeBg);
 
-    // オレンジ帯でも同じURLがコピーできる（共有ダイアログを閉じてから押す）
+    // 共同編集中でも同じURLがコピーできる（共有ダイアログを閉じてから押す）
     await page.click('#shareCloseBtn');
     await page.waitForTimeout(200);
     await page.evaluate(() => navigator.clipboard.writeText(''));
-    await page.click('#ownerShareCopyBtn');
+    await page.click('#shareLinkBtn');
     await page.waitForTimeout(300);
     clip = await page.evaluate(() => navigator.clipboard.readText());
-    assert(clip === dialogUrl, 'オレンジ帯でも同じ共有URLがコピーされる: ' + clip);
+    assert(clip === dialogUrl, '共同編集中でも同じ共有URLがコピーされる: ' + clip);
     await page.evaluate(() => window.showShareDialog(1));
     await page.waitForTimeout(600);
 
