@@ -9,36 +9,35 @@
 // ========================================
 
 import { createClient } from '@supabase/supabase-js';
+import {
+    FOLDER_KEY_PREFIX,
+    MAP_KEY_PREFIX,
+    applyCloudData,
+    clearLocalMaps,
+    findLocalMeta,
+    readMapContent,
+    readMetaList,
+    takeSnapshot
+} from './cloud/local-cache.js';
+import {
+    PENDING,
+    clearAllPending,
+    clearPending,
+    getPending,
+    hasAnyPending,
+    listPending,
+    markPending
+} from './cloud/pending-store.js';
 
 const SUPABASE_URL = 'https://aobeqireuzbovcrgbzqj.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFvYmVxaXJldXpib3ZjcmdienFqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3MzYyMzAsImV4cCI6MjA4OTMxMjIzMH0.xecJ7YzpVmxnf1W16WulhJKEF0c-QKLFrMk0KUxRMTA';
 
 const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-// ---- Key prefixes for local ID ↔ Supabase UUID mapping ----
-const MAP_KEY_PREFIX    = 'mindmap-supabase-map-';
-const FOLDER_KEY_PREFIX = 'mindmap-supabase-folder-';
-const MIGRATED_KEY      = 'mindmap-migrated-supabase';
-
-// ---- 未同期キュー（クラッシュ・離脱対策） ----
-// 編集が発生したら同期書き込みでマーカーを立て、Supabase保存成功で消す。
-// 次回ページ起動時にマーカーが残っていれば、データロード前にリプレイして追いつく。
-const PENDING_KEY = 'mindmap-pending-sync';
-
-function markPendingSync(localId) {
-    try {
-        const p = JSON.parse(localStorage.getItem(PENDING_KEY) || '{}');
-        p[String(localId)] = 1;
-        localStorage.setItem(PENDING_KEY, JSON.stringify(p));
-    } catch(e) {}
-}
-function clearPendingSync(localId) {
-    try {
-        const p = JSON.parse(localStorage.getItem(PENDING_KEY) || '{}');
-        delete p[String(localId)];
-        localStorage.setItem(PENDING_KEY, JSON.stringify(p));
-    } catch(e) {}
-}
+const MIGRATED_KEY = 'mindmap-migrated-supabase';
+// ログインが切れているとき。成功扱いにせず、印を残して送り直しの対象にする
+const NOT_SIGNED_IN = 'Not signed in';
+const OWNER_KEY    = 'mindmap-supabase-owner'; // 手元の控えがどのアカウントのものか
 
 // クライアント側で UUID v4 を生成（通信中断でも UUID が保持されるよう、insert 前に確定させるため）
 function generateUuid() {
@@ -101,81 +100,60 @@ function setSupabaseFolderId(localId, uuid) {
     localStorage.setItem(FOLDER_KEY_PREFIX + localId, uuid);
 }
 
-// ---- Clear mindmap localStorage (keep UI prefs) ----
-function clearMindmapData() {
-    const toRemove = [];
-    for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (!key) continue;
-        if (
-            key === 'mindmap-meta' ||
-            key === 'mindmap-id-counter' ||
-            key === 'mindmap-last-active-id' ||
-            key.startsWith('mindmap-data-') ||
-            key.startsWith('mindmap-node-grayout-') ||
-            key.startsWith('mindmap-node-highlight-') ||
-            key.startsWith('mindmap-node-cyan-') ||
-            key.startsWith('mindmap-node-green-') ||
-            key.startsWith('mindmap-node-pink-') ||
-            key.startsWith('mindmap-node-redtext-') ||
-            key.startsWith('mindmap-supabase-map-') ||
-            key.startsWith('mindmap-supabase-folder-')
-        ) {
-            toRemove.push(key);
-        }
+// ---- 未送信の変更を送り直す ----
+// 前回クラウドに届かなかった変更（オフライン・タブを閉じた等）を送る。
+// 1件失敗しても残りは続ける。失敗したものは印が残るので、次の機会にまた送る。
+// 全部送れたら true
+let resendInFlight = null;
+
+function resendPending() {
+    if (!resendInFlight) {
+        resendInFlight = resendAll().finally(() => { resendInFlight = null; });
     }
-    toRemove.forEach(k => localStorage.removeItem(k));
+    return resendInFlight;
 }
 
-// ---- 未同期キューをリプレイする ----
-// 前回のセッションで Supabase に届かなかった編集を、
-// データロード前に再送信して追いつかせる
-async function replayPendingSyncs() {
-    let pending;
-    try {
-        pending = JSON.parse(localStorage.getItem(PENDING_KEY) || '{}');
-    } catch(e) { return; }
-    const ids = pending ? Object.keys(pending) : [];
-    if (ids.length === 0) return;
-
-    let metaList;
-    try {
-        metaList = JSON.parse(localStorage.getItem('mindmap-meta') || '[]');
-    } catch(e) { return; }
-
-    for (const localIdStr of ids) {
-        const localId = parseInt(localIdStr, 10);
-        if (!localId) continue;
-        const meta = metaList.find(m => m.id === localId && m.type === 'page');
-        if (!meta) { clearPendingSync(localId); continue; }
-        let data;
-        try {
-            data = JSON.parse(localStorage.getItem('mindmap-data-' + localId));
-        } catch(e) { continue; }
-        if (!data) { clearPendingSync(localId); continue; }
-        try {
-            const gray = localStorage.getItem('mindmap-node-grayout-' + localId);
-            const hl   = localStorage.getItem('mindmap-node-highlight-' + localId);
-            const cy   = localStorage.getItem('mindmap-node-cyan-' + localId);
-            const gr   = localStorage.getItem('mindmap-node-green-' + localId);
-            const pk   = localStorage.getItem('mindmap-node-pink-' + localId);
-            const rt   = localStorage.getItem('mindmap-node-redtext-' + localId);
-            data._grayout   = gray  ? JSON.parse(gray)  : {};
-            data._highlight = hl    ? JSON.parse(hl)    : {};
-            data._cyan      = cy    ? JSON.parse(cy)    : {};
-            data._green     = gr    ? JSON.parse(gr)    : {};
-            data._pink      = pk    ? JSON.parse(pk)    : {};
-            data._redtext   = rt    ? JSON.parse(rt)    : {};
-            data._starred   = !!meta.starred;
-            data._starOrder = meta.starOrder || 0;
-        } catch(e) {}
-        try {
-            await saveMap(localId, meta.name, data, meta.folderId);
-        } catch(e) {
-            // ネットワーク失敗等：マーカーは残したまま次回起動時に再試行
-            return;
-        }
+async function resendAll() {
+    if (!hasAnyPending()) return true;
+    if (!await getCurrentUser()) return false;
+    // フォルダ → マップの順（マップは入れ先のフォルダが先に必要）
+    for (const id of sortParentsFirst(listPending(PENDING.FOLDER))) {
+        const meta = findLocalMeta(id, 'folder');
+        if (!meta) { clearPending(PENDING.FOLDER, id); continue; }
+        await tryResend(() => saveFolder(id, meta.name, meta.order || 0, meta.parentFolderId));
     }
+    for (const id of listPending(PENDING.CONTENT)) {
+        const meta = findLocalMeta(id, 'page');
+        const data = meta && readMapContent(id, meta);
+        if (!data) { clearPending(PENDING.CONTENT, id); continue; }
+        await tryResend(() => saveMap(id, meta.name, data, meta.folderId));
+    }
+    for (const id of listPending(PENDING.META)) {
+        const meta = findLocalMeta(id, 'page');
+        if (!meta) { clearPending(PENDING.META, id); continue; }
+        await tryResend(() => saveMapMeta(id, meta.name, meta.folderId));
+    }
+    return !hasAnyPending();
+}
+
+async function tryResend(send) {
+    try { await send(); } catch(e) { console.warn('[sync] resend failed', e); }
+}
+
+// 親フォルダが子より先に来るように並べる
+function sortParentsFirst(folderIds) {
+    const metaList = readMetaList();
+    const depthOf = (id) => {
+        let depth = 0;
+        let meta = metaList.find(m => m.id === id);
+        while (meta && meta.parentFolderId && depth < metaList.length) {
+            const parentId = meta.parentFolderId;
+            meta = metaList.find(m => m.id === parentId);
+            depth++;
+        }
+        return depth;
+    };
+    return folderIds.slice().sort((a, b) => depthOf(a) - depthOf(b));
 }
 
 // ---- Load all user data from Supabase into localStorage ----
@@ -183,25 +161,18 @@ async function loadUserData() {
     const user = await getCurrentUser();
     if (!user) return false;
 
-    // 前回の未同期分を先にリプレイして Supabase へ追いつかせる
-    // （タブクローズ・リロード・クラッシュ・オフライン中の編集を救う）
-    try { await replayPendingSyncs(); } catch(e) {}
+    // 別のアカウントの控えが残っていたら混ざらないように片付ける
+    const owner = localStorage.getItem(OWNER_KEY);
+    if (owner && owner !== user.id) {
+        clearLocalMaps();
+        clearAllPending();
+    }
+    try { localStorage.setItem(OWNER_KEY, user.id); } catch(e) {}
 
-    // 現在開いているマップのSupabase UUIDを保存（ID再採番後に復元するため）
-    const prevLastLocalId = parseInt(localStorage.getItem('mindmap-last-active-id'), 10) || null;
-    const prevLastSupabaseUuid = prevLastLocalId ? getSupabaseMapId(prevLastLocalId) : null;
+    // 前回の未送信分を先に送って Supabase へ追いつかせる。送れなかったものは手元の内容を残す
+    try { await resendPending(); } catch(e) {}
 
-    // URLの ?id=X もリロード前の local ID。clearMindmapData の前に対応する Supabase UUID を捕捉しておく
-    // （再採番後に古い ?id=X が別マップを指してしまう不具合を防ぐ）
-    let urlIdSupabaseUuid = null;
-    let urlIdParsed = null;
-    try {
-        const _urlParams = new URLSearchParams(window.location.search);
-        const _raw = _urlParams.get('id');
-        urlIdParsed = _raw ? parseInt(_raw, 10) : null;
-        if (urlIdParsed) urlIdSupabaseUuid = getSupabaseMapId(urlIdParsed);
-    } catch(e) {}
-
+    const before = takeSnapshot();
     const [{ data: folders, error: fErr }, { data: maps, error: mErr }] = await Promise.all([
         supabase.from('folders').select('*').eq('user_id', user.id).order('sort_order'),
         supabase.from('maps').select('*').eq('user_id', user.id).order('updated_at', { ascending: false })
@@ -212,139 +183,99 @@ async function loadUserData() {
     // New user with no data
     if (folders.length === 0 && maps.length === 0) return false;
 
-    clearMindmapData();
-
-    const metaList = [];
-    let idCounter = 0;
-    const nextId = () => ++idCounter;
-
-    // Process folders — 2パス方式で parentFolderId を正しく復元する
-    // Pass 1: 全フォルダに localId を採番し、UUID ↔ localId マップを作る
-    const folderLocalIds = {}; // uuid → localId
-    for (const f of folders) {
-        const localId = nextId();
-        folderLocalIds[f.id] = localId;
-        setSupabaseFolderId(localId, f.id);
-    }
-    // Pass 2: parentFolderId を含めて metaList に追加
-    // 未分類は廃止済み。レガシーデータに残っている "未分類" だけは isDefault: true を付けて
-    // 後続の cleanupDefaultFolders() がローカル / Supabase の両方から自動削除できるようにする。
-    for (const f of folders) {
-        const localId = folderLocalIds[f.id];
-        metaList.push({
-            id: localId,
-            name: f.name,
-            type: 'folder',
-            order: f.sort_order || 0,
-            parentFolderId: f.parent_folder_id ? (folderLocalIds[f.parent_folder_id] || null) : null,
-            createdAt: f.created_at,
-            updatedAt: f.created_at,
-            isDefault: f.name === '未分類' ? true : undefined
-        });
-    }
-
-    // Process maps
-    // folder_id が無い／対応するローカルフォルダが見つからないページはトップレベル（folderId = null）扱いにする。
-    let firstPageLocalId = null;
-    const mapSupabaseToLocal = {}; // Supabase UUID → 新しいローカルID
-    for (const m of maps) {
-        const localId = nextId();
-        mapSupabaseToLocal[m.id] = localId;
-        setSupabaseMapId(localId, m.id);
-        const fLocalId = m.folder_id ? (folderLocalIds[m.folder_id] || null) : null;
-        metaList.push({
-            id: localId,
-            name: m.name,
-            type: 'page',
-            folderId: fLocalId,
-            order: 0,
-            createdAt: m.created_at,
-            updatedAt: m.updated_at,
-            isPublic: m.is_public,
-            shareId: m.share_id,
-            allowCollab: !!m.allow_collab,
-            archived: !!m.archived,
-            starred: !!(m.data && m.data._starred),
-            starOrder: (m.data && m.data._starOrder) || 0
-        });
-        if (m.data) {
-            // グレーアウト・ハイライト状態をlocalStorageに復元してからデータ本体を保存
-            try {
-                if (m.data._grayout)   localStorage.setItem('mindmap-node-grayout-'   + localId, JSON.stringify(m.data._grayout));
-                if (m.data._highlight) localStorage.setItem('mindmap-node-highlight-' + localId, JSON.stringify(m.data._highlight));
-                if (m.data._cyan)      localStorage.setItem('mindmap-node-cyan-'      + localId, JSON.stringify(m.data._cyan));
-                if (m.data._green)     localStorage.setItem('mindmap-node-green-'     + localId, JSON.stringify(m.data._green));
-                if (m.data._pink)      localStorage.setItem('mindmap-node-pink-'      + localId, JSON.stringify(m.data._pink));
-                if (m.data._redtext)   localStorage.setItem('mindmap-node-redtext-'   + localId, JSON.stringify(m.data._redtext));
-            } catch(e) {}
-            try { localStorage.setItem('mindmap-data-' + localId, JSON.stringify(m.data)); } catch(e) {}
-        }
-        if (firstPageLocalId === null && !m.archived) firstPageLocalId = localId;
-    }
-
-    try { localStorage.setItem('mindmap-meta', JSON.stringify(metaList)); } catch(e) {}
-    try { localStorage.setItem('mindmap-id-counter', String(idCounter)); } catch(e) {}
+    const pages = applyCloudData(folders, maps, before).filter(m => m.type === 'page');
     try { localStorage.setItem('mindmap-migrated-v4', '1'); } catch(e) {}
-
-    // 前回開いていたマップを優先して復元。なければ最初のページを使う
-    const restoredLastActiveId = (prevLastSupabaseUuid && mapSupabaseToLocal[prevLastSupabaseUuid])
-        ? mapSupabaseToLocal[prevLastSupabaseUuid]
-        : firstPageLocalId;
-    if (restoredLastActiveId !== null) {
-        try { localStorage.setItem('mindmap-last-active-id', String(restoredLastActiveId)); } catch(e) {}
-    }
-
-    // URLの ?id=X を再採番後の新しい local ID に更新する
-    // （URL 側は古い local ID のままだと、init() が URL 優先で別マップを開いてしまうため）
-    try {
-        if (urlIdSupabaseUuid && mapSupabaseToLocal[urlIdSupabaseUuid]) {
-            const newLocalId = mapSupabaseToLocal[urlIdSupabaseUuid];
-            if (newLocalId !== urlIdParsed) {
-                const _u = new URL(window.location.href);
-                _u.searchParams.set('id', String(newLocalId));
-                window.history.replaceState(null, '', _u.toString());
-            }
-        } else if (urlIdParsed !== null) {
-            // URLのIDに対応するマップが見つからない（削除済み等）→ URL から id を除去
-            const _u = new URL(window.location.href);
-            _u.searchParams.delete('id');
-            window.history.replaceState(null, '', _u.toString());
-        }
-    } catch(e) {}
-
+    settleOpenMap(pages);
     return true;
 }
 
+// 最後に開いていたマップ・URLの ?id= が削除済みなら、開けるマップに直す
+function settleOpenMap(pages) {
+    const exists = (id) => pages.some(m => m.id === id);
+    try {
+        if (!exists(parseInt(localStorage.getItem('mindmap-last-active-id'), 10))) {
+            const first = pages.find(m => !m.archived) || pages[0];
+            if (first) localStorage.setItem('mindmap-last-active-id', String(first.id));
+        }
+        const url = new URL(window.location.href);
+        const requested = url.searchParams.get('id');
+        if (requested !== null && !exists(parseInt(requested, 10))) {
+            url.searchParams.delete('id');
+            window.history.replaceState(null, '', url.toString());
+        }
+    } catch(e) {}
+}
+
 // ---- Save map to Supabase ----
-async function saveMap(localId, name, data, localFolderId) {
-    const user = await getCurrentUser();
-    if (!user) return;
+const mapSaves = {};                   // localId → 送信中の保存（終わるのを待つためのもの）
+let folderSaves = Promise.resolve();   // フォルダの保存は1件ずつ順番に送る
 
-    // 通信前に未同期マーカーを立てる（成功するまで残しておく）
-    markPendingSync(localId);
+// 送信の成否にかかわらず、終わるのを待つ
+function settled(promise) {
+    return Promise.resolve(promise).then(() => {}, () => {});
+}
 
-    let supabaseMapId = getSupabaseMapId(localId);
-    const supabaseFolderId = localFolderId ? getSupabaseFolderId(localFolderId) : null;
+function saveMap(localId, name, data, localFolderId) {
+    // 通信前（同期処理のうち）に印を確定させる。data を読んだあとに入った編集の印と区別するため
+    const token = getPending(PENDING.CONTENT, localId) || markPending(PENDING.CONTENT, localId);
+    const request = sendMap(localId, name, data, localFolderId, token);
+    mapSaves[localId] = settled(request);
+    return request;
+}
 
+async function sendMap(localId, name, data, localFolderId, token) {
     // 新規マップは UUID をクライアント側で先に発行してから保存。
     // こうすると通信中断・タブクローズで insert が中断されても、
-    // 次回リプレイ時に同じ UUID で upsert するため重複行が発生しない。
+    // 次回の送り直しで同じ UUID を使うため重複行が発生しない。
+    let supabaseMapId = getSupabaseMapId(localId);
     if (!supabaseMapId) {
         supabaseMapId = generateUuid();
         setSupabaseMapId(localId, supabaseMapId);
     }
+
+    const user = await getCurrentUser();
+    if (!user) throw new Error(NOT_SIGNED_IN);
+    if (localFolderId && getPending(PENDING.FOLDER, localFolderId)) await folderSaves;
 
     const { error } = await supabase.from('maps').upsert({
         id: supabaseMapId,
         user_id: user.id,
         name,
         data,
-        folder_id: supabaseFolderId
+        folder_id: localFolderId ? getSupabaseFolderId(localFolderId) : null
     });
     if (error) throw error;
 
-    // 保存成功したのでマーカーを消す
-    clearPendingSync(localId);
+    clearPending(PENDING.CONTENT, localId, token);
+}
+
+// マップの名前と入っているフォルダだけを保存する。
+// 中身（data 列）は送らないので、ほかの画面で進んだ編集を上書きしない
+async function saveMapMeta(localId, name, localFolderId) {
+    const token = markPending(PENDING.META, localId);
+    const user = await getCurrentUser();
+    if (!user) throw new Error(NOT_SIGNED_IN);
+    await mapSaves[localId]; // 作成直後の名前変更: 作成の保存が終わってから送る
+    if (localFolderId && getPending(PENDING.FOLDER, localFolderId)) await folderSaves;
+
+    const uuid = getSupabaseMapId(localId);
+    let isInCloud = false;
+    if (uuid) {
+        const { data: updated, error } = await supabase.from('maps').update({
+            name,
+            folder_id: localFolderId ? getSupabaseFolderId(localFolderId) : null
+        }).eq('id', uuid).select('id');
+        if (error) throw error;
+        isInCloud = updated.length > 0;
+    }
+
+    // クラウドにまだ無いマップは、中身ごと保存する
+    if (!isInCloud) {
+        const meta = findLocalMeta(localId, 'page');
+        const data = meta && readMapContent(localId, meta);
+        if (data) await saveMap(localId, name, data, localFolderId);
+    }
+    clearPending(PENDING.META, localId, token);
 }
 
 // ---- Delete map from Supabase ----
@@ -356,30 +287,28 @@ async function deleteMap(localId) {
 }
 
 // ---- Save folder to Supabase ----
-async function saveFolder(localId, name, sortOrder, parentLocalId) {
+// parentLocalId: 親フォルダの番号（トップレベルなら null）。省略すると階層が外れるので必ず渡す
+function saveFolder(localId, name, sortOrder, parentLocalId) {
+    const token = markPending(PENDING.FOLDER, localId);
+    // UUID は送信前に確定させる（送り直しで同じフォルダが2つできるのを防ぐ）
+    if (!getSupabaseFolderId(localId)) setSupabaseFolderId(localId, generateUuid());
+    const request = folderSaves.then(() => sendFolder(localId, name, sortOrder, parentLocalId, token));
+    folderSaves = settled(request);
+    return request;
+}
+
+async function sendFolder(localId, name, sortOrder, parentLocalId, token) {
     const user = await getCurrentUser();
-    if (!user) return;
-
-    const uuid = getSupabaseFolderId(localId);
-    // parentLocalId が null/undefined の場合は null を明示的に送る
-    const parentUuid = parentLocalId ? (getSupabaseFolderId(parentLocalId) || null) : null;
-
-    if (uuid) {
-        await supabase.from('folders').update({
-            name,
-            sort_order: sortOrder || 0,
-            parent_folder_id: parentUuid
-        }).eq('id', uuid);
-    } else {
-        const { data: newF, error } = await supabase.from('folders').insert({
-            user_id: user.id,
-            name,
-            sort_order: sortOrder || 0,
-            parent_folder_id: parentUuid
-        }).select().single();
-        if (error) throw error;
-        setSupabaseFolderId(localId, newF.id);
-    }
+    if (!user) throw new Error(NOT_SIGNED_IN);
+    const { error } = await supabase.from('folders').upsert({
+        id: getSupabaseFolderId(localId),
+        user_id: user.id,
+        name,
+        sort_order: sortOrder || 0,
+        parent_folder_id: parentLocalId ? (getSupabaseFolderId(parentLocalId) || null) : null
+    });
+    if (error) throw error;
+    clearPending(PENDING.FOLDER, localId, token);
 }
 
 // ---- Delete folder from Supabase ----
@@ -561,7 +490,9 @@ window._supa = {
     updatePassword,
     isInviteHash,
     loadUserData,
+    resendPending,
     saveMap,
+    saveMapMeta,
     deleteMap,
     saveFolder,
     deleteFolder,

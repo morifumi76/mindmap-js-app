@@ -32,6 +32,7 @@ const TEST_FILES = [
     'archive.test.js',
     'search.test.js',
     'screenshot.test.js',
+    'data-safety.test.js',
     'collab-resync.test.js',
     'collab-structure-fuzz.test.js',
 ];

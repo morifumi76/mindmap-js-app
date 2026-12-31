@@ -1,4 +1,6 @@
 // クラウド版: 保存ステータス表示（保存済み/保存中/未保存/オフライン）
+import { hasAnyPending } from './pending-store.js';
+
 // ---- Save indicator (常時表示・状態管理) ----
 // state: 'saved' | 'saving' | 'pending' | 'error' | 'offline'
 var SAVE_STATE_CLASS = {
@@ -41,12 +43,7 @@ export function showSaveIndicator(text) {
 // オンライン/オフライン状態の変化を反映
 window.addEventListener('online', function() {
     // オフライン中に未同期なら pending へ
-    var pending = false;
-    try {
-        var p = JSON.parse(localStorage.getItem('mindmap-pending-sync') || '{}');
-        pending = Object.keys(p).length > 0;
-    } catch(e) {}
-    setSaveStatus(pending ? 'pending' : 'saved');
+    setSaveStatus(hasAnyPending() ? 'pending' : 'saved');
 });
 
 window.addEventListener('offline', function() { setSaveStatus('offline'); });

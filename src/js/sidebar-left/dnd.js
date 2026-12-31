@@ -1,6 +1,7 @@
 // 左サイドバー: ドラッグ&ドロップ
-import { getCollapseState, getMetaList, loadMapData, saveMetaList, setCollapseState } from '../storage.js';
+import { getCollapseState, getMetaList, saveMetaList, setCollapseState } from '../storage.js';
 import { showToast } from '../utils.js';
+import { syncFolder, syncMapMeta } from './cloud-sync.js';
 import { renderMapList } from './render.js';
 import { mapDragState } from './state.js';
 
@@ -62,15 +63,7 @@ function handleMultiPageDrop(dragIds, targetId, position) {
     saveMetaList(metaList);
 
     // Supabase へ移動を反映（これが無いとリロード時に元の場所へ戻ってしまう）
-    if (window._supa) {
-        for (i = 0; i < movedPages.length; i++) {
-            var mp = movedPages[i];
-            var mpData = loadMapData(mp.id);
-            if (mpData) {
-                window._supa.saveMap(mp.id, mp.name, mpData, mp.folderId).catch(function(){});
-            }
-        }
-    }
+    movedPages.forEach(syncMapMeta);
 
     renderMapList();
     showToast(dragIds.length + '件を移動しました');
@@ -154,9 +147,7 @@ export function handleMapDrop(dragId, targetId, position, dragType) {
             cs[targetId] = false;
             setCollapseState(cs);
             // Supabase に親子関係を保存
-            if (window._supa) {
-                window._supa.saveFolder(dragId, dragMeta.name, dragMeta.order || 0, targetId).catch(function(){});
-            }
+            syncFolder(dragMeta);
         } else {
             // Reorder: above or below among siblings with same parentFolderId
             if (targetMeta.isDefault) return;
@@ -186,9 +177,7 @@ export function handleMapDrop(dragId, targetId, position, dragType) {
                 siblings[i].order = i;
             }
             // Supabase に並び順・親フォルダを保存（階層が変わる場合も含む）
-            if (window._supa) {
-                window._supa.saveFolder(dragId, dragMeta.name, dragMeta.order || 0, sameParent || null).catch(function(){});
-            }
+            syncFolder(dragMeta);
         }
     } else if (dragType === 'page') {
         if (position === 'into' && targetMeta.type === 'folder') {
@@ -226,12 +215,7 @@ export function handleMapDrop(dragId, targetId, position, dragType) {
     saveMetaList(metaList);
 
     // ページ移動後に Supabase へ同期（フォルダ変更・並び順変更どちらも対象）
-    if (window._supa && dragType === 'page' && dragMeta) {
-        var _movedData = loadMapData(dragMeta.id);
-        if (_movedData) {
-            window._supa.saveMap(dragMeta.id, dragMeta.name, _movedData, dragMeta.folderId).catch(function(){});
-        }
-    }
+    if (dragType === 'page') syncMapMeta(dragMeta);
 
     renderMapList();
 }

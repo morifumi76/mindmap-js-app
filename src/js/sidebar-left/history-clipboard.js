@@ -11,6 +11,7 @@ import {
     saveMetaList
 } from '../storage.js';
 import { deepClone, showToast } from '../utils.js';
+import { syncMapMeta } from './cloud-sync.js';
 import { switchToMap } from './crud.js';
 import { renderMapList } from './render.js';
 import { SIDEBAR_HISTORY_MAX, sbState, sidebarSelectedIds } from './state.js';
@@ -160,10 +161,7 @@ export function sidebarPasteItems(moveMode) {
                     });
                     metaList[j].order = pagesInDest.length > 0
                         ? Math.max.apply(null, pagesInDest.map(function(m) { return m.order || 0; })) + 1 : 0;
-                    if (window._supa) {
-                        var pageData = loadMapData(metaList[j].id);
-                        window._supa.saveMap(metaList[j].id, metaList[j].name, pageData, destFolderId).catch(function(){});
-                    }
+                    syncMapMeta(metaList[j]);
                     count++;
                     break;
                 }

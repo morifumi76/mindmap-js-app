@@ -1,4 +1,6 @@
 // クラウド版: Supabase へのデバウンス同期と離脱時の強制フラッシュ
+import { findLocalMeta, readMapContent } from './local-cache.js';
+import { PENDING, clearPending, hasAnyPending, listPending, markPending } from './pending-store.js';
 import { setSaveStatus, showSaveIndicator } from './save-status.js';
 
 // ========================================
@@ -32,11 +34,7 @@ window._supaQueueSync = function(localId) {
     pendingSyncMapId = localId;
     // 通信前に未同期マーカーを localStorage に書く（同期書き込みなので即座に永続化）
     // → タブを閉じても次回起動時に拾われる
-    try {
-        var p = JSON.parse(localStorage.getItem('mindmap-pending-sync') || '{}');
-        p[String(localId)] = 1;
-        localStorage.setItem('mindmap-pending-sync', JSON.stringify(p));
-    } catch(e) {}
+    markPending(PENDING.CONTENT, localId);
     showSaveIndicator('保存中...');
     saveDebounceTimer = setTimeout(function() {
         saveDebounceTimer = null;
@@ -61,19 +59,12 @@ export function flushSupabaseSyncImmediate() {
 // 他モジュール（sidebar-left.js など）から呼び出せるよう公開
 window._supaFlushSync = flushSupabaseSyncImmediate;
 
-// pending マーカーから1件削除し、残りに応じてステータス更新／チェーン続行する
-function settlePendingAfterStaleEntry(staleId) {
-    try {
-        var p = JSON.parse(localStorage.getItem('mindmap-pending-sync') || '{}');
-        delete p[String(staleId)];
-        localStorage.setItem('mindmap-pending-sync', JSON.stringify(p));
-    } catch(e) {}
-    var remaining;
-    try { remaining = JSON.parse(localStorage.getItem('mindmap-pending-sync') || '{}'); } catch(e) { remaining = {}; }
-    var keys = Object.keys(remaining);
-    if (keys.length > 0) {
+// 1件終わったあと: 未送信の中身が残っていれば続けて送り、無ければ表示を更新する
+function continueWithRest(finishedId) {
+    var rest = listPending(PENDING.CONTENT).filter(function(id) { return id !== finishedId; });
+    if (rest.length > 0) {
         showSaveIndicator('保存中...');
-        doSupabaseSync(parseInt(keys[0], 10));
+        doSupabaseSync(rest[0]);
     } else {
         setSaveStatus('saved');
     }
@@ -82,58 +73,48 @@ function settlePendingAfterStaleEntry(staleId) {
 function doSupabaseSync(localId) {
     if (!window._supa || !localId) return Promise.resolve();
     return window._supa.getCurrentUser().then(function(user) {
-        if (!user) return;
-        var metaList;
-        try { metaList = JSON.parse(localStorage.getItem('mindmap-meta') || '[]'); } catch(e) { metaList = []; }
-        var meta = null;
-        for (var i = 0; i < metaList.length; i++) {
-            if (metaList[i].id === localId) { meta = metaList[i]; break; }
-        }
-        if (!meta || meta.type !== 'page') {
-            // 削除済みマップ等で対象が無い → pending を片付けて次へ
-            settlePendingAfterStaleEntry(localId);
+        if (!user) { retryLater(); return; }
+        var meta = findLocalMeta(localId, 'page');
+        var data = meta && readMapContent(localId, meta);
+        if (!data) {
+            // 削除済みマップ等で対象が無い → 印を片付けて次へ
+            clearPending(PENDING.CONTENT, localId);
+            continueWithRest(localId);
             return;
         }
-        var data;
-        try { data = JSON.parse(localStorage.getItem('mindmap-data-' + localId)); } catch(e) { settlePendingAfterStaleEntry(localId); return; }
-        if (!data) { settlePendingAfterStaleEntry(localId); return; }
-        // グレーアウト・ハイライト・水色・赤文字状態をデータに含めてSupabaseへ保存
-        try {
-            var gray = localStorage.getItem('mindmap-node-grayout-' + localId);
-            var hl   = localStorage.getItem('mindmap-node-highlight-' + localId);
-            var cy   = localStorage.getItem('mindmap-node-cyan-' + localId);
-            var gr   = localStorage.getItem('mindmap-node-green-' + localId);
-            var pk   = localStorage.getItem('mindmap-node-pink-' + localId);
-            var rt   = localStorage.getItem('mindmap-node-redtext-' + localId);
-            data._grayout   = gray  ? JSON.parse(gray)  : {};
-            data._highlight = hl    ? JSON.parse(hl)    : {};
-            data._cyan      = cy    ? JSON.parse(cy)    : {};
-            data._green     = gr    ? JSON.parse(gr)    : {};
-            data._pink      = pk    ? JSON.parse(pk)    : {};
-            data._redtext   = rt    ? JSON.parse(rt)    : {};
-            data._starred   = !!meta.starred;
-            data._starOrder = meta.starOrder || 0;
-        } catch(e) {}
         return window._supa.saveMap(localId, meta.name, data, meta.folderId).then(function() {
-            // saveMap 成功時に自分の pending マーカーは削除済み。
-            // 他に未同期のマップが残っていれば連続で同期する（取りこぼし防止のチェーン）
-            var pending;
-            try { pending = JSON.parse(localStorage.getItem('mindmap-pending-sync') || '{}'); } catch(e) { pending = {}; }
-            var nextIds = Object.keys(pending).filter(function(id) {
-                return parseInt(id, 10) && parseInt(id, 10) !== localId;
-            });
-            if (nextIds.length > 0) {
-                // まだ他に未同期がある → 続けて同期（再帰的に処理される）
-                showSaveIndicator('保存中...');
-                doSupabaseSync(parseInt(nextIds[0], 10));
-            } else {
-                setSaveStatus('saved');
-            }
-        }).catch(function() {
-            setSaveStatus(navigator.onLine ? 'error' : 'offline');
+            continueWithRest(localId);
         });
-    });
+    }).catch(retryLater);
 }
+
+// ---- 送れなかった変更の送り直し ----
+var RETRY_MS = 30000;
+var retryTimer = null;
+
+// 送信に失敗したとき: 表示を変えて、少し待ってから送り直す
+function retryLater() {
+    setSaveStatus(navigator.onLine ? 'error' : 'offline');
+    if (retryTimer) return;
+    retryTimer = setTimeout(function() {
+        retryTimer = null;
+        resendNow();
+    }, RETRY_MS);
+}
+window._supaRetryLater = retryLater;
+
+// 未送信の変更があれば今すぐ送り直す（起動直後・通信の復帰時・画面に戻ったとき）
+export function resendNow() {
+    if (!window._supa || !window._supa.resendPending) return;
+    if (window._isReadOnly || window._collabGuest || !navigator.onLine || !hasAnyPending()) return;
+    if (saveDebounceTimer) return; // 編集の途中。すぐあとの自動保存に任せる
+    window._supa.resendPending().then(function(allSent) {
+        if (allSent) setSaveStatus('saved');
+        else if (!saveDebounceTimer) retryLater();
+    }).catch(retryLater);
+}
+
+window.addEventListener('online', resendNow);
 
 // ---- 離脱時の強制保存 ----
 // タブを閉じる・リロード・別ページ遷移・PC スリープ等で
@@ -144,4 +125,5 @@ window.addEventListener('beforeunload', function() { flushSupabaseSyncImmediate(
 
 document.addEventListener('visibilitychange', function() {
     if (document.visibilityState === 'hidden') flushSupabaseSyncImmediate();
+    else resendNow();
 });
