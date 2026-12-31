@@ -13,8 +13,10 @@ const { CLOUD_URL, CMD } = require('./helpers');
 const SEED = parseInt(process.env.FUZZ_SEED || '20261012', 10);
 // 通常の npm test では15ラウンド（約2分）。徹底的に回すときは FUZZ_ROUNDS=40 FUZZ_SEED=1〜10 等で実行する
 const ROUNDS = parseInt(process.env.FUZZ_ROUNDS || '15', 10);
-const SETTLE_MS = 1300;
-const ACTION_TIMEOUT_MS = 8000; // クリック等の待ち上限（既定30秒だと失敗時の調査が遅い） // 同期（Broadcast）・オーナー保存デバウンス（800ms）が落ち着くまで
+const SETTLE_MS = 1300; // 同期（Broadcast）・オーナー保存デバウンス（800ms）が落ち着くまで
+const REPAIR_MS = 14000; // 一致確認（約8〜12秒）による自動修復が終わるまで
+const REPAIR_POLL_MS = 250;
+const ACTION_TIMEOUT_MS = 8000; // クリック等の待ち上限（既定30秒だと失敗時の調査が遅い）
 
 let pass = 0, fail = 0;
 function assert(cond, msg) {
@@ -48,6 +50,17 @@ async function snapshot(page) {
         var shape = JSON.stringify(window.getMindMapData().root, ['id', 'text', 'children']);
         return { index: index, dupes: dupes, shape: shape };
     });
+}
+
+// 並び順を除いた中身（ID・親・文字）を比べるための文字列
+function contentKey(snap) {
+    return JSON.stringify(Object.keys(snap.index).sort().map(id => [id, snap.index[id].parent, snap.index[id].text]));
+}
+
+// 中身は同じで、兄弟の並び順だけが食い違っているか
+function isOrderOnlyMismatch(snaps) {
+    const list = Object.values(snaps);
+    return list.some(s => s.shape !== list[0].shape) && list.every(s => contentKey(s) === contentKey(list[0]));
 }
 
 async function waitReady(page) {
@@ -122,11 +135,23 @@ async function main() {
     let counter = 0;
     let needLongSettle = false; // 復帰イベントなしのスリープ後は、一致確認（約8〜12秒）での修復を待つ
 
-    async function settleAndCheck(label) {
-        await ownerA.waitForTimeout(needLongSettle ? 14000 : SETTLE_MS);
-        needLongSettle = false;
+    async function snapshotAll() {
         const snaps = {};
         for (const n of names) snaps[n] = await snapshot(pages[n]);
+        return snaps;
+    }
+
+    async function settleAndCheck(label) {
+        await ownerA.waitForTimeout(needLongSettle ? REPAIR_MS : SETTLE_MS);
+        needLongSettle = false;
+        let snaps = await snapshotAll();
+        // ほぼ同時の追加では並び順が一時的に入れ替わり、一致確認で自動的にそろう。
+        // 並び順だけの違いに限って待つ（ノードの消失・親や文字の違いは待たずに失敗にする）
+        const deadline = Date.now() + REPAIR_MS;
+        while (isOrderOnlyMismatch(snaps) && Date.now() < deadline) {
+            await ownerA.waitForTimeout(REPAIR_POLL_MS);
+            snaps = await snapshotAll();
+        }
         const base = snaps.ownerA;
         for (const n of names) {
             assert(snaps[n].dupes.length === 0, label + ': ' + n + ' にID重複 ' + snaps[n].dupes.join(','));
