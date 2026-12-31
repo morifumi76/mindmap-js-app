@@ -13,9 +13,11 @@ import {
     showSetPasswordScreen
 } from './auth-ui.js';
 import { checkAndShowMigration, initMigrationDialog } from './migration.js';
+import { hasAnyPending } from './pending-store.js';
 import { setSaveStatus } from './save-status.js';
 import { initShareDialog } from './share-dialog.js';
 import { getShareIdFromUrl, handleSharedAccess } from './share-view.js';
+import { resendNow } from './sync.js';
 
 // ---- Handle logged-in state ----
 // 一度だけ実行するためのフラグ（タブ復帰時のトークンリフレッシュによる再実行を防ぐ）
@@ -29,6 +31,7 @@ function handleLoggedIn() {
     window._supa.loadUserData().then(function(hasData) {
         hideLoading();
         init();
+        resendNow();
         if (!hasData) {
             // Check if there's localStorage data to migrate
             checkAndShowMigration();
@@ -37,6 +40,7 @@ function handleLoggedIn() {
         hideLoading();
         // Offline or error: fall back to localStorage
         init();
+        resendNow();
     });
 }
 
@@ -45,9 +49,8 @@ document.addEventListener('DOMContentLoaded', function() {
     // 保存ステータスの初期表示
     // 未同期キューが残っていれば「未保存」、オフラインなら「オフライン」、それ以外は「保存済み」
     try {
-        var pendingObj = JSON.parse(localStorage.getItem('mindmap-pending-sync') || '{}');
         if (!navigator.onLine) setSaveStatus('offline');
-        else if (Object.keys(pendingObj).length > 0) setSaveStatus('pending');
+        else if (hasAnyPending()) setSaveStatus('pending');
         else setSaveStatus('saved');
     } catch(e) { setSaveStatus('saved'); }
 

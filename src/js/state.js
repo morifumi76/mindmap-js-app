@@ -1,5 +1,5 @@
 import { showToast } from './utils.js';
-import { isSharedReadonly } from './storage.js';
+import { isSharedReadonly, markColorChanged } from './storage.js';
 import { findNode } from './nodes.js';
 import { render } from './render.js';
 
@@ -52,6 +52,7 @@ export const MAX_HISTORY = 50;
 //   true  … 読み取りは共同編集ゲストのときだけ共有データを使う（折りたたみ用。
 //            閲覧専用の共有ビューでは見る人ごとの localStorage を使い、各自で開閉できる）
 //   false … 読み取りは共有モード全般（閲覧専用・ゲスト共通）で共有データを使う
+// opts.localOnly: true … クラウドへ保存しない（見る人ごとの状態）
 function makeDecorationStore(keyPrefix, sharedField, opts) {
     opts = opts || {};
 
@@ -101,6 +102,9 @@ function makeDecorationStore(keyPrefix, sharedField, opts) {
         // 共同編集ゲスト: メモリ上の共有データにだけ書く（localStorageを汚さない・同期はcollab-engine経由）
         if (window._collabGuest && window._sharedData) { window._sharedData[sharedField] = state; return; }
         if (typeof isSharedReadonly === 'function' && isSharedReadonly()) return;
+        // 実際に変わったときだけ、クラウドへ保存する対象にする（折りたたみは手元だけの情報なので除く）
+        if (!opts.localOnly && localStorage.getItem(keyPrefix + currentMapId) !== JSON.stringify(state)
+            && (Object.keys(state).length > 0 || Object.keys(readFresh()).length > 0)) markColorChanged();
         try { localStorage.setItem(keyPrefix + currentMapId, JSON.stringify(state)); } catch(e) {}
     }
     function is(nodeId) {
@@ -115,7 +119,7 @@ var cyanStore      = makeDecorationStore('mindmap-node-cyan-', '_cyan');
 var greenStore     = makeDecorationStore('mindmap-node-green-', '_green');
 var pinkStore      = makeDecorationStore('mindmap-node-pink-', '_pink');
 var redTextStore   = makeDecorationStore('mindmap-node-redtext-', '_redtext');
-var collapseStore  = makeDecorationStore('mindmap-node-collapse-', '_collapse', { guestReadsShared: true });
+var collapseStore  = makeDecorationStore('mindmap-node-collapse-', '_collapse', { guestReadsShared: true, localOnly: true });
 
 // グレーアウトとハイライトは相互排他（片方を付けるともう片方は外れる）
 function toggleExclusiveDecoration(store, otherStore, nodeId, onMsg, offMsg) {

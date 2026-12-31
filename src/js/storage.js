@@ -165,13 +165,9 @@ export function cleanupDefaultFolders() {
         for (i = 0; i < rescuedPages.length; i++) {
             var pg = rescuedPages[i];
             try {
-                var raw = localStorage.getItem(getMapDataKey(pg.id));
-                var data = raw ? JSON.parse(raw) : null;
-                if (data) {
-                    pageUpdatePromises.push(
-                        window._supa.saveMap(pg.id, pg.name, data, null).catch(function(){})
-                    );
-                }
+                pageUpdatePromises.push(
+                    window._supa.saveMapMeta(pg.id, pg.name, null).catch(function(){})
+                );
             } catch(e) {}
         }
         // ② すべてのページ更新が完了してから未分類フォルダを Supabase からも削除
@@ -397,14 +393,53 @@ export function toggleFavorite(mapId) {
     return false;
 }
 
+// ---- 開いているマップに変更があったかの判定 ----
+// 開いたとき（または最後に保存したとき）の内容を控えておき、違うときだけ保存する。
+// 手元の保存場所は全タブ共通なので、そこと比べるのではなく、このタブが最後に見た内容と比べる。
+// こうしないと、表示しただけの古いタブが、別のタブで進んだ編集を上書きしてしまう。
+var savedTree = null;          // このタブが最後に読み書きしたマップの中身（未保存の新規マップは null）
+var hasColorChange = false;    // ノードの色を変えたか（色は state.js が別のキーに保存する）
+
+// 比較用の文字列。関連線の空の配列は表示しただけで付くので、変更とみなさない
+function toTreeText(data) {
+    if (data && data.relations && data.relations.length === 0) {
+        data = Object.assign({}, data);
+        delete data.relations;
+    }
+    return JSON.stringify(data);
+}
+
+// マップを開いた直後に呼ぶ。data は開いた内容（保存済みの内容が無ければ null）
+export function markMapOpened(data) {
+    savedTree = data ? toTreeText(data) : null;
+    hasColorChange = false;
+}
+
+export function markColorChanged() {
+    hasColorChange = true;
+}
+
+// 一度もクラウドに送っていないマップか（ログイン直後に自動で作られたマップなど）
+function isNeverUploaded(mapId) {
+    return !!(window._supa && window._supa.getSupabaseMapId && !window._supa.getSupabaseMapId(mapId));
+}
+
 // ---- Save / Load for current map ----
+// 描画のたびに呼ばれる。変更が無ければ何もしない
 export function saveToLocalStorage() {
     if (!currentMapId) return;
     // 共有モードでは絶対に localStorage を書き換えない
     if (isSharedReadonly()) return;
-    try {
-        localStorage.setItem(getMapDataKey(currentMapId), JSON.stringify(mindMapData));
-    } catch(e) {}
+    var tree = toTreeText(mindMapData);
+    var isTreeChanged = tree !== savedTree;
+    if (!isTreeChanged && !hasColorChange && !isNeverUploaded(currentMapId)) return;
+    if (isTreeChanged) {
+        try {
+            localStorage.setItem(getMapDataKey(currentMapId), JSON.stringify(mindMapData));
+            savedTree = tree;
+        } catch(e) {}
+    }
+    hasColorChange = false;
     // Update meta updatedAt
     var metaList = getMetaList();
     for (var i = 0; i < metaList.length; i++) {

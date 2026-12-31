@@ -169,6 +169,20 @@ if (process.env.BUILD_TEST) {
     const testHtml = buildHtml(mockBundleBlock, APP_VERSION + '-test');
     fs.writeFileSync(path.join(DIST, 'test.html'), testHtml, 'utf-8');
     console.log(`Built: dist/test.html  (テスト版・モックアダプター)`);
+
+    // 本物の保存アダプター（storage-supabase.js）を、通信ライブラリだけ偽物に替えて組み込む。
+    // 複数タブ・複数端末での保存の食い違いを確かめるためのもの（tests/data-safety.test.js）
+    const realAdapter = buildSync({
+        entryPoints: [path.join(SRC, 'js', 'storage-supabase.js')],
+        bundle: true,
+        format: 'iife',
+        write: false,
+        target: ['es2017'],
+        alias: { '@supabase/supabase-js': path.join(__dirname, 'tests', 'mocks', 'fake-supabase-js.js') },
+    });
+    const realHtml = buildHtml(`<script>\n${realAdapter.outputFiles[0].text}\n</script>`, APP_VERSION + '-test');
+    fs.writeFileSync(path.join(DIST, 'test-adapter.html'), realHtml, 'utf-8');
+    console.log(`Built: dist/test-adapter.html  (テスト版・本物のアダプター＋偽のDB)`);
 }
 
 // 静的アセット（OGP 画像など）を dist/assets/ にコピー

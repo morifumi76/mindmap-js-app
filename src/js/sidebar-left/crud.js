@@ -24,6 +24,7 @@ import {
     getNextMapId,
     getTitleDateMode,
     loadMapData,
+    markMapOpened,
     nowISO,
     saveMetaList,
     saveToLocalStorage,
@@ -32,6 +33,7 @@ import {
 } from '../storage.js';
 import { deepClone, isImeRelatedKey, showToast } from '../utils.js';
 import { pickNextPage } from './archive.js';
+import { syncFolder, syncMapMeta } from './cloud-sync.js';
 import { renderMapList } from './render.js';
 import { clearSidebarSelection } from './selection.js';
 import { sidebarSelectedIds } from './state.js';
@@ -171,9 +173,7 @@ export function createFolder() {
     renderMapList();
     showToast('フォルダを作成しました');
     setTimeout(function() { startInlineRename(newId); }, 200);
-    if (window._supa) {
-        window._supa.saveFolder(newId, '新しいフォルダ', maxOrder).catch(function(){});
-    }
+    syncFolder(meta);
 }
 
 export function createSubFolder(parentFolderId) {
@@ -203,9 +203,7 @@ export function createSubFolder(parentFolderId) {
     renderMapList();
     showToast('フォルダを作成しました');
     setTimeout(function() { startInlineRename(newId); }, 200);
-    if (window._supa) {
-        window._supa.saveFolder(newId, '新しいフォルダ', maxOrder, parentFolderId).catch(function(){});
-    }
+    syncFolder(meta);
 }
 
 // 一覧に見えていないアーカイブ済みマップも一緒に消えることを、削除の確認文に添える
@@ -439,6 +437,7 @@ export function switchToMap(mapId) {
 
     setCurrentMapId(mapId);
     setMindMapData(data);
+    markMapOpened(data);
     setLastActiveId(mapId);
     updateUrlParam(mapId);
     updatePageTitle();
@@ -570,17 +569,9 @@ export function startInlineRename(mapId, options) {
             saveMetaList(metaList);
             if (mapId === currentMapId) updatePageTitle();
             // Supabase sync for rename
-            if (window._supa && savedMeta) {
-                if (savedMeta.type === 'folder') {
-                    window._supa.saveFolder(mapId, newName, savedMeta.order || 0).catch(function(){});
-                } else {
-                    // For page rename, use saveMap with current data
-                    var pageData;
-                    try { pageData = JSON.parse(localStorage.getItem('mindmap-data-' + mapId)); } catch(e2) { pageData = null; }
-                    if (pageData) {
-                        window._supa.saveMap(mapId, newName, pageData, savedMeta.folderId).catch(function(){});
-                    }
-                }
+            if (savedMeta && newName !== currentName) {
+                if (savedMeta.type === 'folder') syncFolder(savedMeta);
+                else syncMapMeta(savedMeta);
             }
         }
         renderMapList();

@@ -23,6 +23,7 @@ import {
     getSortMode,
     getTitleDateMode,
     loadMapData,
+    markMapOpened,
     migrateIfNeeded,
     nowISO,
     saveMetaList,
@@ -92,6 +93,7 @@ export function init() {
     if (saved) {
         setMindMapData(saved);
     }
+    markMapOpened(saved);
     setLastActiveId(currentMapId);
     updateUrlParam(currentMapId);
     updatePageTitle();

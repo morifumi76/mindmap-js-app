@@ -128,6 +128,15 @@
             }
             return Promise.resolve();
         },
+        // 名前・フォルダだけの保存（中身は渡されない）
+        saveMapMeta: function() {
+            record('saveMapMeta', arguments);
+            return Promise.resolve();
+        },
+        resendPending: function() {
+            record('resendPending', arguments);
+            return Promise.resolve(true);
+        },
         deleteMap: function(localId) {
             record('deleteMap', arguments);
             return Promise.resolve();
