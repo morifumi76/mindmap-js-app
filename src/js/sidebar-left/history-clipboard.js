@@ -11,7 +11,7 @@ import {
     saveMetaList
 } from '../storage.js';
 import { deepClone, showToast } from '../utils.js';
-import { syncMapMeta } from './cloud-sync.js';
+import { syncFolder, syncMapMeta } from './cloud-sync.js';
 import { switchToMap } from './crud.js';
 import { renderMapList } from './render.js';
 import { SIDEBAR_HISTORY_MAX, sbState, sidebarSelectedIds } from './state.js';
@@ -29,6 +29,29 @@ export function sidebarPushHistory() {
     sbState.historyPos = sbState.history.length - 1;
 }
 
+// 一覧がほかの画面の変更で変わったら、履歴を作り直す
+// （古い一覧に戻すと、ほかの画面で増えたマップが見えなくなってしまうため）
+export function resetSidebarHistory() {
+    sbState.history = [];
+    sbState.historyPos = -1;
+    sidebarPushHistory();
+}
+
+// 履歴の一覧に戻し、名前・置き場所が変わったものをクラウドにも送る
+function applySnapshot(snapshot) {
+    var before = {};
+    getMetaList().forEach(function(m) { before[m.id] = m; });
+    saveMetaList(snapshot);
+    snapshot.forEach(function(m) {
+        var old = before[m.id];
+        if (!old) return;
+        var parentKey = m.type === 'folder' ? 'parentFolderId' : 'folderId';
+        if (old.name === m.name && (old[parentKey] || null) === (m[parentKey] || null)) return;
+        if (m.type === 'folder') syncFolder(m);
+        else syncMapMeta(m);
+    });
+}
+
 // 履歴に戻すとき、アーカイブ状態だけは今のものを保つ
 // （アーカイブは専用の「元に戻す」で扱う。ここで変えるとクラウドの状態とずれるため）
 function keepArchivedState(snapshot) {
@@ -44,7 +67,7 @@ export function sidebarUndo() {
     if (sbState.historyPos <= 0) { showToast('これ以上戻せません'); return; }
     sbState.historyPos--;
     var snapshot = keepArchivedState(JSON.parse(sbState.history[sbState.historyPos]));
-    saveMetaList(snapshot);
+    applySnapshot(snapshot);
     var meta = findMetaById(currentMapId);
     if (!meta) {
         var pages = snapshot.filter(function(m) { return m.type === 'page'; });
@@ -59,7 +82,7 @@ export function sidebarRedo() {
     if (sbState.historyPos >= sbState.history.length - 1) { showToast('やり直す操作がありません'); return; }
     sbState.historyPos++;
     var snapshot = keepArchivedState(JSON.parse(sbState.history[sbState.historyPos]));
-    saveMetaList(snapshot);
+    applySnapshot(snapshot);
     var meta = findMetaById(currentMapId);
     if (!meta) {
         var pages = snapshot.filter(function(m) { return m.type === 'page'; });

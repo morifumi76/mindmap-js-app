@@ -885,3 +885,51 @@ body.share-control-below .share-control {
 .collab-modal-btn-secondary:hover {
     background: #f7f7f5;
 }
+
+/* 編集を別のマップに分けたときのお知らせ（閉じるまで表示する） */
+.conflict-notices {
+    position: fixed;
+    bottom: 48px; /* 画面下のボタンに重ねない */
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(520px, calc(100vw - 32px));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 2900;
+    font-family: 'Meiryo UI', Meiryo, sans-serif;
+}
+.conflict-notice {
+    background: #fff8e6;
+    color: #37352f;
+    border: 1px solid #e0b64a;
+    border-radius: 8px;
+    padding: 14px 16px;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.18);
+}
+.conflict-notice-text {
+    margin: 0 0 10px;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+.conflict-notice-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.conflict-notice-actions button {
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid #c9c5bd;
+    background: #ffffff;
+    color: #37352f;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+}
+.conflict-notice-actions .conflict-notice-open {
+    background: #1a73e8;
+    border-color: #1a73e8;
+    color: #ffffff;
+}

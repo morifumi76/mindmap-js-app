@@ -3,6 +3,7 @@
 import { currentMapId } from '../state.js';
 import { findMetaById, getMetaList, saveMetaList } from '../storage.js';
 import { showToast } from '../utils.js';
+import { trackStateWrite } from './cloud-sync.js';
 import { switchToMap } from './crud.js';
 import { renderMapList } from './render.js';
 import { clearSidebarSelection } from './selection.js';
@@ -75,13 +76,13 @@ function applyArchived(ids, archived) {
     renderMapList();
     if (!window._supa) return Promise.resolve();
     var flushed = window._supaFlushSync ? window._supaFlushSync() : Promise.resolve();
-    return flushed.then(function() {
+    return trackStateWrite(flushed.then(function() {
         return window._supa.setMapsArchived(ids, archived);
     }).catch(function(err) {
         setLocalArchived(ids, !archived);
         renderMapList();
         throw err;
-    });
+    }));
 }
 
 export function restoreMaps(ids) {

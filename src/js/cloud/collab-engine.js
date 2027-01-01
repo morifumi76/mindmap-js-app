@@ -89,6 +89,11 @@ export function isCollabActive() {
     return !!session;
 }
 
+// このマップの共同編集に参加中か（オーナー側）
+export function isCollabActiveFor(mapId) {
+    return !!session && session.isOwner && String(session.mapLocalId) === String(mapId);
+}
+
 export function getCollabSession() {
     return session;
 }
@@ -275,7 +280,7 @@ function collectExtras() {
 // 編集状態を保ったまま再描画する
 // 受信イベントの適用は自分の編集中にも起こるため、編集テキストとフォーカスを退避・復元する
 // ========================================
-function renderPreservingEditing() {
+export function renderPreservingEditing() {
     var editId = editingNodeId;
     var draftText = null;
     var caret = null;
@@ -942,7 +947,8 @@ function ownerWatchTick() {
             stopCollabSession();
         }
     }
-    if (!session && want) {
+    // 開いた直後の「最新の取り込み」が済んでから参加する（古い内容のまま参加しないため）
+    if (!session && want && !(window._isRefreshing && window._isRefreshing())) {
         startCollabSession({
             shareId: meta.shareId,
             isOwner: true,
@@ -960,6 +966,7 @@ document.addEventListener('DOMContentLoaded', function() {
 // history.js から参照するフック（共通コード側は window 経由で疎結合にする）
 window._collabEngine = {
     isActive: isCollabActive,
+    isActiveFor: isCollabActiveFor,
     onLocalSave: onLocalSave,
     undo: collabUndo,
     redo: collabRedo

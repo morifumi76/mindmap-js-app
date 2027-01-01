@@ -419,6 +419,16 @@ export function markColorChanged() {
     hasColorChange = true;
 }
 
+// このタブが最後に読み書きした中身（未保存の新規マップは null）
+export function getSavedData() {
+    return savedTree ? JSON.parse(savedTree) : null;
+}
+
+// 画面の内容に、まだ手元へ書き込んでいない変更があるか
+export function hasUnsavedTree() {
+    return savedTree !== null && toTreeText(mindMapData) !== savedTree;
+}
+
 // 一度もクラウドに送っていないマップか（ログイン直後に自動で作られたマップなど）
 function isNeverUploaded(mapId) {
     return !!(window._supa && window._supa.getSupabaseMapId && !window._supa.getSupabaseMapId(mapId));
@@ -433,6 +443,9 @@ export function saveToLocalStorage() {
     var tree = toTreeText(mindMapData);
     var isTreeChanged = tree !== savedTree;
     if (!isTreeChanged && !hasColorChange && !isNeverUploaded(currentMapId)) return;
+    // クラウド版: ほかの画面で進んだ内容を上書きしないか確かめる（cloud/open-map.js）。
+    // 上書きになるときは、ここで編集先が別のマップ（currentMapId）に切り替わる
+    if (window._guardMapWrite && !window._guardMapWrite(isTreeChanged)) return;
     if (isTreeChanged) {
         try {
             localStorage.setItem(getMapDataKey(currentMapId), JSON.stringify(mindMapData));
