@@ -4,6 +4,7 @@
 // - 一度付けた番号（ローカルID）は変えない。別のタブが同じ番号でマップを開いているため、
 //   付け直すと、そのタブの編集が別のマップに保存されてしまう
 // - まだ送れていない変更と、読み込みの最中に変わったものは、手元の内容を残す
+import { BASE_KEY_PREFIX, fingerprint, readBase, setBase } from './cloud-version.js';
 import { PENDING, getPending } from './pending-store.js';
 
 export var MAP_KEY_PREFIX = 'mindmap-supabase-map-';
@@ -32,6 +33,15 @@ export function readMetaList() {
     } catch(e) {
         return [];
     }
+}
+
+// 書き込めなければ例外になる
+export function writeMetaList(metaList) {
+    localStorage.setItem(META_KEY, JSON.stringify(metaList));
+}
+
+export function hasLocalContent(localId) {
+    return localStorage.getItem(DATA_KEY_PREFIX + localId) !== null;
 }
 
 export function findLocalMeta(localId, type) {
@@ -77,9 +87,20 @@ function readIdTable(prefix, metaById) {
     return table;
 }
 
+// このマップの色を保存しているキー
+export function listColorKeys(localId) {
+    return DECORATIONS.map(function(d) { return d.prefix + localId; });
+}
+
+export function readColorText(localId) {
+    return listColorKeys(localId).map(function(key) {
+        var text = localStorage.getItem(key);
+        return text === '{}' ? '' : text || '';
+    }).join('\n');
+}
+
 function contentFingerprint(localId) {
-    return [DATA_KEY_PREFIX].concat(DECORATIONS.map(function(d) { return d.prefix; }))
-        .map(function(prefix) { return localStorage.getItem(prefix + localId) || ''; }).join('\n');
+    return (localStorage.getItem(DATA_KEY_PREFIX + localId) || '') + '\n' + readColorText(localId);
 }
 
 function metaFingerprint(meta) {
@@ -87,15 +108,23 @@ function metaFingerprint(meta) {
     return JSON.stringify(fields.map(function(f) { return meta[f] || null; }));
 }
 
-// 手元の今の状態を控える（読み込みの最中に、別のタブが変えたかどうかを見分けるため）
+// 手元の今の状態。未送信の印とクラウドの版の控えも含めるので、
+// 読み込みの最中に保存が終わった場合も「変わった」と分かる
+function currentState(meta) {
+    if (meta.type === 'folder') {
+        return { meta: metaFingerprint(meta) + getPending(PENDING.FOLDER, meta.id), content: '' };
+    }
+    return {
+        meta: metaFingerprint(meta) + getPending(PENDING.META, meta.id),
+        content: [contentFingerprint(meta.id), getPending(PENDING.CONTENT, meta.id),
+            localStorage.getItem(BASE_KEY_PREFIX + meta.id)].join('\n')
+    };
+}
+
+// 手元の今の状態を控える（読み込みの最中に変わったかどうかを見分けるため）
 export function takeSnapshot() {
     var snapshot = {};
-    readMetaList().forEach(function(m) {
-        snapshot[m.id] = {
-            meta: metaFingerprint(m),
-            content: m.type === 'page' ? contentFingerprint(m.id) : ''
-        };
-    });
+    readMetaList().forEach(function(m) { snapshot[m.id] = currentState(m); });
     return snapshot;
 }
 
@@ -111,13 +140,47 @@ function createIdAllocator(metaList) {
     };
 }
 
+// 新しいマップの番号を1つ取る
+export function allocateLocalId() {
+    var ids = createIdAllocator(readMetaList());
+    var id = ids.next();
+    ids.save();
+    return id;
+}
+
+// マップの中身（色・折りたたみを含む）を別の番号へ写す。中身を書き込めなければ例外になる
+export function copyMapContent(fromId, toId, tree) {
+    var text = tree ? JSON.stringify(tree) : localStorage.getItem(DATA_KEY_PREFIX + fromId);
+    if (!text) throw new Error('No local content to copy');
+    var extras = DECORATIONS.map(function(d) { return d.prefix; }).concat(COLLAPSE_KEY_PREFIX);
+    try {
+        localStorage.setItem(DATA_KEY_PREFIX + toId, text);
+        extras.forEach(function(prefix) {
+            var value = localStorage.getItem(prefix + fromId);
+            if (value !== null) localStorage.setItem(prefix + toId, value);
+        });
+    } catch(e) {
+        [DATA_KEY_PREFIX].concat(extras).forEach(function(prefix) { localStorage.removeItem(prefix + toId); });
+        throw e;
+    }
+}
+
+// お気に入りの状態だけを書き換える
+export function setLocalStar(localId, star) {
+    var metaList = readMetaList();
+    metaList.forEach(function(m) {
+        if (m.id === localId) { m.starred = star[0]; m.starOrder = star[1]; }
+    });
+    try { writeMetaList(metaList); } catch(e) {}
+}
+
 function writeOrRemove(key, value) {
     if (value === null) { localStorage.removeItem(key); return; }
     // 容量不足などで書けなかったときに古い内容を残すと、それを最新と思って編集してしまうので消す
     try { localStorage.setItem(key, value); } catch(e) { localStorage.removeItem(key); }
 }
 
-function writeMapContent(localId, data) {
+export function writeMapContent(localId, data) {
     DECORATIONS.forEach(function(d) {
         writeOrRemove(d.prefix + localId, data && data[d.field] ? JSON.stringify(data[d.field]) : null);
     });
@@ -140,7 +203,8 @@ function buildFolderMeta(row, localId, localMeta, keepLocal, folderIds) {
 }
 
 function buildPageMeta(row, localId, localMeta, keep, folderIds) {
-    var data = row.data || {};
+    // 中身を取り寄せていない行（変わっていない）は、お気に入りも手元のまま
+    var data = 'data' in row ? row.data || {} : { _starred: localMeta.starred, _starOrder: localMeta.starOrder };
     var place = keep.place ? localMeta : {
         name: row.name,
         folderId: row.folder_id ? (folderIds[row.folder_id] || null) : null
@@ -169,6 +233,8 @@ function buildPageMeta(row, localId, localMeta, keep, folderIds) {
 // クラウドに無いものを手元に残すか: まだ送れていない／一度も送ったことがない／読み込み中に作られた
 function shouldKeepMissing(meta, before) {
     if (!before[meta.id]) return true;
+    var now = currentState(meta);
+    if (before[meta.id].meta !== now.meta || before[meta.id].content !== now.content) return true;
     if (meta.type === 'folder') {
         return !!getPending(PENDING.FOLDER, meta.id) || !localStorage.getItem(FOLDER_KEY_PREFIX + meta.id);
     }
@@ -177,7 +243,7 @@ function shouldKeepMissing(meta, before) {
 
 // 一覧から外れたマップ・フォルダの控えを片付ける
 function removeOrphans(keepIds) {
-    var prefixes = [DATA_KEY_PREFIX, COLLAPSE_KEY_PREFIX, MAP_KEY_PREFIX, FOLDER_KEY_PREFIX]
+    var prefixes = [DATA_KEY_PREFIX, COLLAPSE_KEY_PREFIX, MAP_KEY_PREFIX, FOLDER_KEY_PREFIX, BASE_KEY_PREFIX]
         .concat(DECORATIONS.map(function(d) { return d.prefix; }));
     prefixes.forEach(function(prefix) {
         listKeys(prefix).forEach(function(key) {
@@ -186,7 +252,28 @@ function removeOrphans(keepIds) {
     });
 }
 
-// クラウドから取得した一覧を手元へ反映する。before は取得を始める前の takeSnapshot()
+// クラウドの中身を手元へ書く。同じ内容なら書き直さない（開いている画面を無駄に作り直さないため）
+function storeCloudContent(row, localId, localMeta) {
+    var local = localMeta && readMapContent(localId, localMeta);
+    var isSame = !!local && !!row.data && fingerprint(local) === fingerprint(row.data);
+    if (!isSame) writeMapContent(localId, row.data);
+    setBase(localId, row.data, row.updated_at);
+}
+
+// この行の中身を取り寄せる必要があるか（前回そろえたときから更新されていれば必要）
+export function needsContent(row, localId) {
+    return !localId || readBase(localId).updatedAt !== row.updated_at || !hasLocalContent(localId);
+}
+
+// 「クラウドのID → 手元の番号」の対応表（マップ）
+export function readMapIds() {
+    var byId = {};
+    readMetaList().forEach(function(m) { byId[m.id] = m; });
+    return readIdTable(MAP_KEY_PREFIX, byId);
+}
+
+// クラウドから取得した一覧を手元へ反映する。before は取得を始める前の takeSnapshot()。
+// data の項目が無い行は「中身は変わっていない」とみなす
 export function applyCloudData(folders, maps, before) {
     var localList = readMetaList();
     var localById = {};
@@ -203,7 +290,7 @@ export function applyCloudData(folders, maps, before) {
         var local = localById[localId];
         if (!local) return false;
         if (!before[localId]) return true;
-        return before[localId][part] !== (part === 'meta' ? metaFingerprint(local) : contentFingerprint(localId));
+        return before[localId][part] !== currentState(local)[part];
     }
 
     var liveFolders = folders.filter(function(f) { return !wasDeletedMeanwhile(folderIds[f.id]); });
@@ -229,7 +316,7 @@ export function applyCloudData(folders, maps, before) {
             star: contentPending || metaChanged,
             state: metaChanged
         };
-        if (!keep.content) writes.push({ id: id, data: m.data });
+        if (!keep.content && 'data' in m) writes.push({ id: id, row: m });
         return buildPageMeta(m, id, localById[id], keep, folderIds);
     });
 
@@ -253,7 +340,7 @@ export function applyCloudData(folders, maps, before) {
     removeOrphans(keepIds);
     liveFolders.forEach(function(f) { writeOrRemove(FOLDER_KEY_PREFIX + folderIds[f.id], f.id); });
     liveMaps.forEach(function(m) { writeOrRemove(MAP_KEY_PREFIX + mapIds[m.id], m.id); });
-    writes.forEach(function(w) { writeMapContent(w.id, w.data); });
+    writes.forEach(function(w) { storeCloudContent(w.row, w.id, localById[w.id]); });
     try { localStorage.setItem(META_KEY, JSON.stringify(metaList)); } catch(e) {}
     ids.save();
     return metaList;

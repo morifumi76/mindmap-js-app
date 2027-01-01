@@ -32,6 +32,16 @@ export function startEditing(nodeId) {
     }
 }
 
+// 編集中のノードの、確定したときに保存される文字（編集中でなければ null）
+export function getEditingText() {
+    var textEl = editingNodeId && document.querySelector('[data-id="' + editingNodeId + '"] .node-text');
+    if (!textEl) return null;
+    // <br> を改行に直し、ほかのタグは取り除く
+    var tmp = document.createElement('div');
+    tmp.innerHTML = textEl.innerHTML.replace(/<br\s*\/?>/gi, '\n');
+    return tmp.textContent.replace(/\u200B/g, '').trim() || '空のノード';
+}
+
 export function finishEditing() {
     if (!editingNodeId) return;
     var prevEditingId = editingNodeId;
@@ -39,14 +49,7 @@ export function finishEditing() {
     var textEl = nodeEl ? nodeEl.querySelector('.node-text') : null;
     var textChanged = false;
     if (textEl) {
-        // Convert innerHTML <br> tags to \n for storage
-        var html = textEl.innerHTML;
-        // Replace <br> variants with \n
-        var newText = html.replace(/<br\s*\/?>/gi, '\n');
-        // Strip any other HTML tags
-        var tmp = document.createElement('div');
-        tmp.innerHTML = newText;
-        newText = tmp.textContent.replace(/\u200B/g, '').trim() || '空のノード';
+        var newText = getEditingText();
         var result = findNode(editingNodeId);
         if (result && result.node.text !== newText) {
             textChanged = true;

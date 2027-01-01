@@ -1,4 +1,5 @@
 // クラウド版: 認証UI（ログイン/パスワード設定/ローディング/ログアウト）
+import { clearAllPending, hasAnyPending } from './pending-store.js';
 import { flushSupabaseSyncImmediate } from './sync.js';
 
 // ---- Login screen ----
@@ -130,27 +131,41 @@ export function initLoginForm() {
 }
 
 // ---- Logout button ----
+// まだ送れていない変更を送る。送りきれなければ、消えてもよいか確認する。ログアウトしてよいなら true
+function settleUnsentChanges() {
+    return flushSupabaseSyncImmediate().then(function() {
+        return hasAnyPending() ? window._supa.resendPending() : true;
+    }).catch(function() {}).then(function() {
+        return !hasAnyPending() || confirm('まだクラウドに保存できていない変更があります。\n'
+            + 'このままログアウトすると、その変更は消えます。\n\nログアウトしますか？');
+    });
+}
+
+// この端末に残っているマップの控えを消す
+function clearLocalCopies() {
+    var toRemove = [];
+    for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && (
+            k === 'mindmap-meta' || k === 'mindmap-id-counter' || k === 'mindmap-last-active-id' ||
+            k.startsWith('mindmap-data-') || k.startsWith('mindmap-supabase-')
+        )) { toRemove.push(k); }
+    }
+    toRemove.forEach(function(k) { localStorage.removeItem(k); });
+    clearAllPending();
+}
+
 export function initLogoutButton() {
     var btn = document.getElementById('logoutBtn');
     if (!btn) return;
     btn.addEventListener('click', function() {
         if (!confirm('ログアウトしますか？')) return;
-        // ログアウト前に保留中の保存を Supabase へ強制フラッシュしてから logout する
-        // （直前2秒以内の編集がクラウドに届かず消える事故を防ぐ）
-        flushSupabaseSyncImmediate().then(function() {
-            return window._supa.logout();
-        }).then(function() {
-            // Clear Supabase-related localStorage
-            var toRemove = [];
-            for (var i = 0; i < localStorage.length; i++) {
-                var k = localStorage.key(i);
-                if (k && (
-                    k === 'mindmap-meta' || k === 'mindmap-id-counter' || k === 'mindmap-last-active-id' ||
-                    k.startsWith('mindmap-data-') || k.startsWith('mindmap-supabase-')
-                )) { toRemove.push(k); }
-            }
-            toRemove.forEach(function(k) { localStorage.removeItem(k); });
-            window.location.reload();
+        settleUnsentChanges().then(function(ok) {
+            if (!ok) return;
+            return window._supa.logout().then(function() {
+                clearLocalCopies();
+                window.location.reload();
+            });
         });
     });
 }

@@ -15,7 +15,7 @@ function from(table) {
     const query = { table: table, op: 'select', filters: [] };
     const setOp = (op) => (values) => { query.op = op; query.values = values; return builder; };
     const builder = {
-        select: () => { query.returning = true; return builder; },
+        select: (columns) => { query.returning = true; query.columns = columns; return builder; },
         insert: setOp('insert'),
         update: setOp('update'),
         upsert: setOp('upsert'),

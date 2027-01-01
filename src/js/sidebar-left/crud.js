@@ -447,6 +447,8 @@ export function switchToMap(mapId) {
     resetView();
     renderMapList();
     selectNode('root');
+    // クラウド版: 開いたマップの最新を取り込む（cloud/live-refresh.js）
+    if (window._onMapOpened) window._onMapOpened();
 }
 
 export function duplicateMap(mapId) {

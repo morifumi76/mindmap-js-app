@@ -9,6 +9,8 @@
 // ========================================
 
 import { createClient } from '@supabase/supabase-js';
+import { fingerprint, setBase } from './cloud/cloud-version.js';
+import { fetchChanges } from './cloud/fetch-maps.js';
 import {
     FOLDER_KEY_PREFIX,
     MAP_KEY_PREFIX,
@@ -19,6 +21,7 @@ import {
     readMetaList,
     takeSnapshot
 } from './cloud/local-cache.js';
+import { uploadMap } from './cloud/map-upload.js';
 import {
     PENDING,
     clearAllPending,
@@ -189,6 +192,25 @@ async function loadUserData() {
     return true;
 }
 
+// ---- 開いたまま最新を取り込む ----
+// opts.skipContentOf: 共同編集中のマップ（中身は画面のほうが新しい）
+// opts.canApply: 反映する直前に呼び、false なら反映しない（手元の別の保存と重なったとき）
+// 戻り値: 反映したら true
+async function refreshUserData(opts) {
+    const user = await getCurrentUser();
+    if (!user || localStorage.getItem(OWNER_KEY) !== user.id) return false;
+    try { await resendPending(); } catch(e) {}
+
+    const before = takeSnapshot();
+    const { folders, maps } = await fetchChanges(supabase, user.id, opts.skipContentOf);
+    // 何も返らないのはログインが切れたときなど。手元の一覧を空にしない
+    if (folders.length === 0 && maps.length === 0) return false;
+    if (localStorage.getItem(OWNER_KEY) !== user.id || !opts.canApply()) return false;
+    const isAlive = (row) => !deletedHere.uuids.has(row.id);
+    applyCloudData(folders.filter(isAlive), maps.filter(isAlive), before);
+    return true;
+}
+
 // 最後に開いていたマップ・URLの ?id= が削除済みなら、開けるマップに直す
 function settleOpenMap(pages) {
     const exists = (id) => pages.some(m => m.id === id);
@@ -216,37 +238,58 @@ function settled(promise) {
 }
 
 function saveMap(localId, name, data, localFolderId) {
-    // 通信前（同期処理のうち）に印を確定させる。data を読んだあとに入った編集の印と区別するため
-    const token = getPending(PENDING.CONTENT, localId) || markPending(PENDING.CONTENT, localId);
-    const request = sendMap(localId, name, data, localFolderId, token);
+    // 印は通信前に付ける（途中でタブを閉じても、次に開いたとき送り直せるように）。
+    // 実際に送る内容は、送る直前に手元から読む（map-upload.js）
+    if (!getPending(PENDING.CONTENT, localId)) markPending(PENDING.CONTENT, localId);
+    const request = sendMap(localId, data, localFolderId);
     mapSaves[localId] = settled(request);
     return request;
 }
 
-async function sendMap(localId, name, data, localFolderId, token) {
+async function sendMap(localId, data, localFolderId) {
     // 新規マップは UUID をクライアント側で先に発行してから保存。
     // こうすると通信中断・タブクローズで insert が中断されても、
     // 次回の送り直しで同じ UUID を使うため重複行が発生しない。
-    let supabaseMapId = getSupabaseMapId(localId);
-    if (!supabaseMapId) {
-        supabaseMapId = generateUuid();
-        setSupabaseMapId(localId, supabaseMapId);
+    let uuid = getSupabaseMapId(localId);
+    if (!uuid) {
+        uuid = generateUuid();
+        setSupabaseMapId(localId, uuid);
     }
 
     const user = await getCurrentUser();
     if (!user) throw new Error(NOT_SIGNED_IN);
     if (localFolderId && getPending(PENDING.FOLDER, localFolderId)) await folderSaves;
 
-    const { error } = await supabase.from('maps').upsert({
-        id: supabaseMapId,
-        user_id: user.id,
-        name,
-        data,
-        folder_id: localFolderId ? getSupabaseFolderId(localFolderId) : null
+    const copyId = await uploadMap(supabase, {
+        localId,
+        uuid,
+        userId: user.id,
+        fallbackData: data,
+        toFolderUuid: getSupabaseFolderId,
+        isDeleted: () => deletedHere.uuids.has(uuid)
     });
-    if (error) throw error;
+    if (copyId) await saveLocalMap(copyId); // ほかの画面の編集と分けた分も、続けて保存する
+}
 
-    clearPending(PENDING.CONTENT, localId, token);
+// 手元にある内容でマップを保存する
+async function saveLocalMap(localId) {
+    const meta = findLocalMeta(localId, 'page');
+    const data = meta && readMapContent(localId, meta);
+    if (data) await saveMap(localId, meta.name, data, meta.folderId);
+}
+
+// 共同編集を終えた直後に呼ぶ。最後に保存したのがゲストでも「ほかの画面の編集」とみなさないよう、
+// クラウドの今の内容を「そろっている内容」として控え、画面の内容と違えば画面のほうを送る
+async function trustCloudVersion(localId) {
+    const uuid = getSupabaseMapId(localId);
+    const meta = findLocalMeta(localId, 'page');
+    if (!uuid || !meta) return;
+    const { data: rows, error } = await supabase.from('maps').select('id, data, updated_at').eq('id', uuid);
+    if (error) throw error;
+    if (rows.length === 0 || !rows[0].data) return;
+    setBase(localId, rows[0].data, rows[0].updated_at);
+    const local = readMapContent(localId, meta);
+    if (local && fingerprint(local) !== fingerprint(rows[0].data)) await saveLocalMap(localId);
 }
 
 // マップの名前と入っているフォルダだけを保存する。
@@ -279,9 +322,18 @@ async function saveMapMeta(localId, name, localFolderId) {
 }
 
 // ---- Delete map from Supabase ----
+// この画面で削除したもの。送信中の保存や最新の取り込みと重なっても、復活させないために覚えておく
+const deletedHere = { uuids: new Set(), localIds: new Set() };
+
+function wasDeletedHere(localId) {
+    return deletedHere.localIds.has(String(localId));
+}
+
 async function deleteMap(localId) {
+    deletedHere.localIds.add(String(localId));
     const uuid = getSupabaseMapId(localId);
     if (!uuid) return;
+    deletedHere.uuids.add(uuid);
     await supabase.from('maps').delete().eq('id', uuid);
     localStorage.removeItem(MAP_KEY_PREFIX + localId);
 }
@@ -315,6 +367,7 @@ async function sendFolder(localId, name, sortOrder, parentLocalId, token) {
 async function deleteFolder(localId) {
     const uuid = getSupabaseFolderId(localId);
     if (!uuid) return;
+    deletedHere.uuids.add(uuid);
     await supabase.from('folders').delete().eq('id', uuid);
     localStorage.removeItem(FOLDER_KEY_PREFIX + localId);
 }
@@ -490,10 +543,13 @@ window._supa = {
     updatePassword,
     isInviteHash,
     loadUserData,
+    refreshUserData,
     resendPending,
     saveMap,
     saveMapMeta,
+    trustCloudVersion,
     deleteMap,
+    wasDeletedHere,
     saveFolder,
     deleteFolder,
     setMapsArchived,
