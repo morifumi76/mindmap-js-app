@@ -465,7 +465,7 @@ function createPageElement(page, isActive, isDndEnabled, depth, inFavSection) {
         nameEl.addEventListener('dblclick', function(e) {
             e.stopPropagation();
             e.preventDefault();
-            startInlineRename(pageId);
+            startInlineRename(pageId, { inFav: inFavSection });
         });
 
         // Drag & Drop for pages

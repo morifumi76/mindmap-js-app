@@ -113,7 +113,7 @@ function assert(cond, msg) {
     });
     assert(ownerBanner.exists && ownerBanner.text.includes('共同編集できます'),
         'オーナーに「共同編集モード」バナーが表示される: ' + ownerBanner.text);
-    assert(ownerBanner.bg === 'rgb(253, 240, 227)' && ownerBanner.bodyClass,
+    assert(ownerBanner.bg === 'rgba(253, 226, 200, 0.35)' && ownerBanner.bodyClass,
         'オーナーの帯は薄いオレンジ');
     const oldLabelExists = await owner.evaluate(() => !!document.querySelector('.collab-status-label'));
     assert(!oldLabelExists, '旧仕様のアバター下「共同編集中」ラベルは表示されない');

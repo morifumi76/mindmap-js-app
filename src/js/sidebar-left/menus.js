@@ -2,6 +2,7 @@
 import { setCtxMenuTargetMapId } from '../state.js';
 import { findMetaById } from '../storage.js';
 import { getArchiveTargets } from './archive.js';
+import { sbState } from './state.js';
 
 // アーカイブ項目の文言を対象の件数に合わせる。対象が無ければ項目ごと隠す
 function updateArchiveItem(item, targetId, isFolder) {
@@ -19,6 +20,8 @@ function updateArchiveItem(item, targetId, isFolder) {
 export function showContextMenu(mapId, anchorEl) {
     hideAllContextMenus();
     setCtxMenuTargetMapId(mapId);
+    var listItem = anchorEl.closest('.map-item');
+    sbState.menuInFav = !!listItem && listItem.dataset.inFav === 'true';
     var cm = document.getElementById('ctxMenu');
     // Show share item only if logged in (Supabase available)
     var shareItem = cm.querySelector('[data-action="share"]');

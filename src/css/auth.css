@@ -608,18 +608,25 @@ body.collab-guest-mode .collab-avatars {
     align-items: center;
     justify-content: center;
     gap: 16px;
-    background: #e7f1fb;
+    background: rgba(214, 231, 250, 0.35);
     color: #1a5fb4;
+    pointer-events: none; /* 帯の下にあるノードも、そのまま操作できるようにする */
     font-family: 'Meiryo UI', Meiryo, sans-serif;
     font-size: 13px;
     z-index: 590; /* 左右のサイドバー（600）・共有メニュー（660）より後ろ */
 }
 .owner-share-banner--collab {
-    background: #fdf0e3;
+    background: rgba(253, 226, 200, 0.35);
     color: #944a00;
+}
+.owner-share-text {
+    /* 下のノードと重なっても読めるよう、文字のまわりだけ白くぼかす */
+    text-shadow: 0 0 3px #fff, 0 0 3px #fff, 0 0 6px #fff;
 }
 .owner-share-open {
     flex-shrink: 0;
+    pointer-events: auto;
+    background: rgba(255, 255, 255, 0.75);
     padding: 4px 10px;
     border: 1px solid currentColor;
     border-radius: 6px;
@@ -631,7 +638,7 @@ body.collab-guest-mode .collab-avatars {
     display: none;
 }
 .owner-share-open:hover {
-    background: rgba(255, 255, 255, 0.7);
+    background: #fff;
 }
 
 /* 共有ボタンが2段目に下がっているときは、その下に出す */

@@ -72,7 +72,7 @@ function assert(cond, msg) {
     const blueText = await page.$eval('#ownerShareBanner', el => el.textContent);
     assert(blueText.includes('localhost') && blueText.includes('で公開されています'), 'バナー文言が閲覧専用共有を示す: ' + blueText);
     const blueBg = await page.$eval('#ownerShareBanner', el => getComputedStyle(el).backgroundColor);
-    assert(blueBg === 'rgb(231, 241, 251)', '帯が薄い青: ' + blueBg);
+    assert(blueBg === 'rgba(214, 231, 250, 0.35)', '帯が薄い青: ' + blueBg);
     bodyMode = await page.$eval('body', el => el.classList.contains('owner-share-mode'));
     assert(bodyMode, 'body に owner-share-mode クラスが付く');
     assert(await getTops() === topsBefore, '共有を始めても、画面の部品が動かない: ' + await getTops());
@@ -103,6 +103,10 @@ function assert(cond, msg) {
     await page.waitForTimeout(300);
     let clip = await page.evaluate(() => navigator.clipboard.readText());
     assert(clip === dialogUrl, '共有ダイアログと同じURLがコピーされる: ' + clip);
+    assert(await page.evaluate(() => {
+        const r = document.querySelector('.owner-share-text').getBoundingClientRect();
+        return !document.elementFromPoint(r.left + 5, r.top + 5).closest('#ownerShareBanner');
+    }), '帯の下にあるものを、そのまま操作できる');
     const [site] = await Promise.all([ctx.waitForEvent('page'), page.click('.owner-share-open')]);
     assert(site.url() === dialogUrl, '押すと公開ページが開く: ' + site.url());
     await site.close();
@@ -134,7 +138,7 @@ function assert(cond, msg) {
     assert(collabText.includes('共同編集できます'), 'バナー文言が共同編集を示す: ' + collabText);
     assert(await getTops() === topsBefore, '共同編集を始めても、画面の部品が動かない');
     const orangeBg = await page.$eval('#ownerShareBanner', el => getComputedStyle(el).backgroundColor);
-    assert(orangeBg === 'rgb(253, 240, 227)', '帯が薄いオレンジ: ' + orangeBg);
+    assert(orangeBg === 'rgba(253, 226, 200, 0.35)', '帯が薄いオレンジ: ' + orangeBg);
 
     // 共同編集中でも同じURLがコピーできる（共有ダイアログを閉じてから押す）
     await page.click('#shareCloseBtn');
@@ -174,7 +178,7 @@ function assert(cond, msg) {
     banner = await page.$('#ownerShareBanner');
     assert(!!banner, '共有中のマップに戻るとバナーが再表示される');
     const backBg = await page.$eval('#ownerShareBanner', el => getComputedStyle(el).backgroundColor);
-    assert(backBg === 'rgb(253, 240, 227)', '共同編集ONの状態（オレンジ）が維持される: ' + backBg);
+    assert(backBg === 'rgba(253, 226, 200, 0.35)', '共同編集ONの状態（オレンジ）が維持される: ' + backBg);
 
     // ========================================
     // Test 6: 共有OFFでバナーが消える

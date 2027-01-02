@@ -519,8 +519,15 @@ export function deleteMap(mapId) {
     showToast('🗑 マップを削除しました');
 }
 
+// お気に入り登録ページは2箇所に表示されるため、操作したほうの欄の項目を選ぶ
+function findListItem(mapId, inFav) {
+    var items = Array.from(document.querySelectorAll('#mapList .map-item[data-map-id="' + mapId + '"]'));
+    return items.find(function(el) { return (el.dataset.inFav === 'true') === !!inFav; }) || items[0];
+}
+
+// options: { cursorAtEnd: 末尾にカーソルを置く, inFav: お気に入り欄のほうを入力欄にする }
 export function startInlineRename(mapId, options) {
-    var item = document.querySelector('.map-item[data-map-id="' + mapId + '"]');
+    var item = findListItem(mapId, options && options.inFav);
     if (!item) return;
     var nameEl = item.querySelector('.map-item-name');
     if (!nameEl) return;
