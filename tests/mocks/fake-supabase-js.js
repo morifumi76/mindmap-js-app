@@ -42,6 +42,7 @@ function createClient() {
             signOut: async () => { localStorage.removeItem(USER_KEY); }
         },
         from: from,
+        rpc: (name, args) => send({ rpc: name, args: args }),
         channel: () => channel,
         removeChannel() {}
     };
