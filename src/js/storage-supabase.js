@@ -431,15 +431,12 @@ async function getShareInfo(localId) {
     return data;
 }
 
+// 共有リンクの番号に合うマップを1件だけ受け取る（ログイン不要）。見つからなければ null。
+// 表を直接読まず、番号を確かめる関数を通す（docs/notes/20270102_share-access-db-change.md）
 async function fetchSharedMap(shareId) {
-    const { data, error } = await supabase
-        .from('maps')
-        .select('name, data, is_public, allow_collab')
-        .eq('share_id', shareId)
-        .eq('is_public', true)
-        .single();
-    if (error || !data) return null;
-    return data;
+    const { data, error } = await supabase.rpc('get_shared_map', { p_share_id: shareId });
+    if (error) throw error;
+    return (data && data[0]) || null;
 }
 
 // ---- Collaboration（共同編集）----
@@ -451,12 +448,12 @@ async function setCollabEnabled(localId, on) {
     await updateShareSettings(uuid, { allow_collab: !!on });
 }
 
-// ゲスト用のデータ保存（share_id 経由・ログイン不要）。
-// RLSの maps_update_collab ポリシーと保護トリガーにより、
-// 共同編集ONのマップの data 列だけが更新できる
+// ゲスト用のデータ保存（ログイン不要）。
+// 番号が合い、共同編集ONのマップの data 列だけを、データベース側の関数が更新する
 async function updateSharedMapData(shareId, data) {
-    const { error } = await supabase.from('maps').update({ data }).eq('share_id', shareId);
+    const { data: isSaved, error } = await supabase.rpc('save_shared_map', { p_share_id: shareId, p_data: data });
     if (error) throw error;
+    if (!isSaved) throw new Error('Shared map was not updated');
 }
 
 // Realtimeチャンネル（部屋）に参加する。1マップ = 1チャンネル（map:{share_id}）。

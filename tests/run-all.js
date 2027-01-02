@@ -36,6 +36,7 @@ const TEST_FILES = [
     'data-safety.test.js',
     'conflict.test.js',
     'share-safety.test.js',
+    'share-access.test.js',
     'collab-resync.test.js',
     'collab-structure-fuzz.test.js',
 ];
