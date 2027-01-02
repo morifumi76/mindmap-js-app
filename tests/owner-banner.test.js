@@ -1,6 +1,6 @@
 // オーナー画面の共有状態バナーのテスト
-// 開いているマップの共有がONの間、画面上部に帯（青=閲覧専用共有 / オレンジ=共同編集）を
-// 表示する機能を検証する（対象: dist/test.html + Supabaseモック）
+// 開いているマップの共有がONの間、上のボタン列の下に帯（青=閲覧専用共有 / オレンジ=共同編集）を
+// 重ねて表示し、ほかの部品の位置は動かさないことを検証する（対象: dist/test.html + Supabaseモック）
 const { chromium } = require('playwright');
 const { CLOUD_URL } = require('./helpers');
 
@@ -46,6 +46,13 @@ function assert(cond, msg) {
     // Test 1: 共有OFFではバナーが出ない
     // ========================================
     console.log('\n=== Test 1: 共有OFF時はバナーなし ===');
+    // 画面の部品の上端の位置（共有の前後で変わらないことを確かめる）
+    const getTops = () => page.evaluate(() => ['.canvas-container', '.left-sidebar', '.sidebar', '.canvas-float-btns',
+        '.canvas-star-btn', '.share-control', '.node.root'].map(sel => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return sel + ':' + Math.round(r.top) + '/' + Math.round(r.height);
+    }).join(' '));
+    const topsBefore = await getTops();
     let banner = await page.$('#ownerShareBanner');
     assert(!banner, '共有OFFのマップではバナーが表示されない');
     let bodyMode = await page.$eval('body', el => el.classList.contains('owner-share-mode'));
@@ -63,15 +70,21 @@ function assert(cond, msg) {
     banner = await page.$('#ownerShareBanner');
     assert(!!banner, '共有ONでバナーが表示される');
     const blueText = await page.$eval('#ownerShareBanner', el => el.textContent);
-    assert(blueText.includes('閲覧専用URLで公開'), 'バナー文言が閲覧専用共有を示す: ' + blueText);
+    assert(blueText.includes('localhost') && blueText.includes('で公開されています'), 'バナー文言が閲覧専用共有を示す: ' + blueText);
     const blueBg = await page.$eval('#ownerShareBanner', el => getComputedStyle(el).backgroundColor);
-    assert(blueBg === 'rgb(26, 115, 232)', 'バナーが青 #1a73e8: ' + blueBg);
+    assert(blueBg === 'rgb(231, 241, 251)', '帯が薄い青: ' + blueBg);
     bodyMode = await page.$eval('body', el => el.classList.contains('owner-share-mode'));
     assert(bodyMode, 'body に owner-share-mode クラスが付く');
-    const canvasTop = await page.$eval('.canvas-container', el => getComputedStyle(el).top);
-    assert(canvasTop === '32px', 'キャンバスがバナーの高さぶん下がる: ' + canvasTop);
-    const leftSidebarTop = await page.$eval('.left-sidebar', el => getComputedStyle(el).top);
-    assert(leftSidebarTop === '32px', '左サイドバーも下がる: ' + leftSidebarTop);
+    assert(await getTops() === topsBefore, '共有を始めても、画面の部品が動かない: ' + await getTops());
+    // 帯がボタンや左右のサイドバーに重ならない
+    const getOverlaps = () => page.evaluate(() => {
+        const b = document.getElementById('ownerShareBanner').getBoundingClientRect();
+        return ['.left-sidebar', '.sidebar', '.canvas-float-btns', '.canvas-star-btn', '.share-control-btn.share-menu-btn', '.collab-avatars'].filter(sel => {
+            const el = document.querySelector(sel), r = el && el.getBoundingClientRect();
+            return r && r.width > 0 && r.left < b.right - 1 && r.right > b.left + 1 && r.top < b.bottom && r.bottom > b.top;
+        }).join(',');
+    });
+    assert(await getOverlaps() === '', '帯がほかの部品に重ならない: ' + await getOverlaps());
 
     // ========================================
     // Test 2b: 右上の「リンクをコピー」ボタン
@@ -79,7 +92,8 @@ function assert(cond, msg) {
     console.log('\n=== Test 2b: 共有中のリンクをコピー ===');
     const dialogUrl = await page.$eval('#shareUrlInput', el => el.value);
     assert(/\/share\/[^/]+$/.test(dialogUrl), '共有ダイアログに共有URLが出ている: ' + dialogUrl);
-    assert(!await page.$('#ownerShareBanner button'), '帯にはボタンがなく、状態のお知らせだけ');
+    const openLink = await page.$eval('.owner-share-open', el => ({ href: el.href, target: el.target, text: el.textContent }));
+    assert(openLink.href === dialogUrl && openLink.target === '_blank' && openLink.text.includes('サイトを表示'), '帯の「サイトを表示」が共有URLを別のタブで開く');
     const getLabel = () => page.$eval('#shareLinkBtn', el => el.textContent);
     assert(await getLabel() === '🔗リンクをコピー', '右上に「リンクをコピー」が出る: ' + await getLabel());
     await page.click('#shareCloseBtn');
@@ -89,6 +103,14 @@ function assert(cond, msg) {
     await page.waitForTimeout(300);
     let clip = await page.evaluate(() => navigator.clipboard.readText());
     assert(clip === dialogUrl, '共有ダイアログと同じURLがコピーされる: ' + clip);
+    const [site] = await Promise.all([ctx.waitForEvent('page'), page.click('.owner-share-open')]);
+    assert(site.url() === dialogUrl, '押すと公開ページが開く: ' + site.url());
+    await site.close();
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await page.waitForTimeout(300);
+    assert(await getOverlaps() === '', '幅が狭い画面でも重ならない: ' + await getOverlaps());
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await page.waitForTimeout(300);
     const toastText = await page.$eval('#toast', el => el.textContent);
     assert(toastText === '共有リンクをコピーしました', 'トーストが出る: ' + toastText);
     let copiedLabel = await page.$eval('#shareLinkBtn', el => el.textContent);
@@ -109,9 +131,10 @@ function assert(cond, msg) {
     await page.waitForTimeout(800);
 
     const collabText = await page.$eval('#ownerShareBanner', el => el.textContent);
-    assert(collabText.includes('共同編集モード'), 'バナー文言が共同編集を示す: ' + collabText);
+    assert(collabText.includes('共同編集できます'), 'バナー文言が共同編集を示す: ' + collabText);
+    assert(await getTops() === topsBefore, '共同編集を始めても、画面の部品が動かない');
     const orangeBg = await page.$eval('#ownerShareBanner', el => getComputedStyle(el).backgroundColor);
-    assert(orangeBg === 'rgb(217, 115, 13)', 'バナーがオレンジ #d9730d: ' + orangeBg);
+    assert(orangeBg === 'rgb(253, 240, 227)', '帯が薄いオレンジ: ' + orangeBg);
 
     // 共同編集中でも同じURLがコピーできる（共有ダイアログを閉じてから押す）
     await page.click('#shareCloseBtn');
@@ -151,7 +174,7 @@ function assert(cond, msg) {
     banner = await page.$('#ownerShareBanner');
     assert(!!banner, '共有中のマップに戻るとバナーが再表示される');
     const backBg = await page.$eval('#ownerShareBanner', el => getComputedStyle(el).backgroundColor);
-    assert(backBg === 'rgb(217, 115, 13)', '共同編集ONの状態（オレンジ）が維持される: ' + backBg);
+    assert(backBg === 'rgb(253, 240, 227)', '共同編集ONの状態（オレンジ）が維持される: ' + backBg);
 
     // ========================================
     // Test 6: 共有OFFでバナーが消える
@@ -160,14 +183,15 @@ function assert(cond, msg) {
     await page.evaluate(() => window.showShareDialog(1));
     await page.waitForTimeout(600);
     await page.click('#shareOverlay .share-toggle-row .share-toggle-slider'); // OFF
+    await page.waitForTimeout(200);
+    await page.click('#shareOffYesBtn');
     await page.waitForTimeout(800);
 
     banner = await page.$('#ownerShareBanner');
     assert(!banner, '共有OFFでバナーが消える');
     bodyMode = await page.$eval('body', el => el.classList.contains('owner-share-mode'));
     assert(!bodyMode, 'owner-share-mode クラスも外れる');
-    const canvasTopAfter = await page.$eval('.canvas-container', el => getComputedStyle(el).top);
-    assert(canvasTopAfter === '0px', 'キャンバスの位置が元に戻る: ' + canvasTopAfter);
+    assert(await getTops() === topsBefore, 'オフにしても、画面の部品が動かない');
 
     // ========================================
     // Summary

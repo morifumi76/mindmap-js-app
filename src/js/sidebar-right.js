@@ -171,7 +171,8 @@ export function updateFloatBtnsPosition() {
     var toggleW = (leftToggle && leftToggle.offsetWidth > 0) ? LEFT_TOGGLE_SPACE : 0;
     var toolbarLeft = leftW + toggleW + TOOLBAR_GAP;
     btnsContainer.style.left = toolbarLeft + 'px';
-    // 右上の共有ボタン・参加者アイコンは、右サイドバーの幅だけ左へずらす（CSS側で参照）
+    // 右上の共有ボタン・参加者アイコン・共有中の帯は、左右のサイドバーを避けて置く（CSS側で参照）
+    document.body.style.setProperty('--left-sidebar-width', leftW + 'px');
     document.body.style.setProperty('--right-sidebar-width', rightW + 'px');
     arrangeShareControl(toolbarLeft + btnsContainer.offsetWidth, rightW);
 

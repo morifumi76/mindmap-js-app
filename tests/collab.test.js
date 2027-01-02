@@ -111,10 +111,10 @@ function assert(cond, msg) {
             bodyClass: document.body.classList.contains('owner-share-mode')
         };
     });
-    assert(ownerBanner.exists && ownerBanner.text.includes('共同編集モード'),
+    assert(ownerBanner.exists && ownerBanner.text.includes('共同編集できます'),
         'オーナーに「共同編集モード」バナーが表示される: ' + ownerBanner.text);
-    assert(ownerBanner.bg === 'rgb(217, 115, 13)' && ownerBanner.bodyClass,
-        'オーナーのバナーはオレンジ（#d9730d）でレイアウトも調整される');
+    assert(ownerBanner.bg === 'rgb(253, 240, 227)' && ownerBanner.bodyClass,
+        'オーナーの帯は薄いオレンジ');
     const oldLabelExists = await owner.evaluate(() => !!document.querySelector('.collab-status-label'));
     assert(!oldLabelExists, '旧仕様のアバター下「共同編集中」ラベルは表示されない');
     const guestHasOwnerBanner = await guest.evaluate(() => !!document.getElementById('ownerShareBanner'));

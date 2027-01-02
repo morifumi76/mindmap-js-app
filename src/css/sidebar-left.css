@@ -544,8 +544,15 @@
 }
 
 .search-archive-hint {
+    display: block;
     margin-top: 4px;
-    color: #37352f;
+    padding: 2px 0;
+    border: none;
+    background: none;
+    font: inherit;
+    color: #1a5fb4;
+    text-decoration: underline;
+    cursor: pointer;
 }
 
 .search-map,
@@ -598,12 +605,24 @@
 
 .search-node {
     padding-left: 24px;
-    max-height: calc(1.45em * 3 + 8px);
+}
+
+/* 場所と文字を別々の行に分ける（場所が長くても、一致した文字が隠れないように） */
+.search-node-path,
+.search-node-text {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
     overflow: hidden;
 }
 
 .search-node-path {
+    font-size: 11px;
     color: #6b6b68;
+}
+
+.search-node-text {
+    -webkit-line-clamp: 3;
 }
 
 .search-results mark {
