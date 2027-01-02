@@ -72,7 +72,7 @@
     background: transparent;
     cursor: pointer;
     font-size: 14px;
-    color: #91918e;
+    color: #6b6b68;
     flex-shrink: 0;
     transition: background 0.12s;
 }
@@ -98,7 +98,7 @@
 .left-sidebar-header-label {
     font-size: 11px;
     font-weight: 600;
-    color: #91918e;
+    color: #6b6b68;
     text-transform: uppercase;
     letter-spacing: 0.5px;
     white-space: nowrap;
@@ -123,7 +123,7 @@
     background: transparent;
     font-family: var(--font-family);
     font-size: 13px;
-    color: #91918e;
+    color: #6b6b68;
     cursor: pointer;
     transition: background 0.12s;
     flex-shrink: 0;
@@ -217,7 +217,7 @@
     border: none;
     border-radius: 4px;
     background: transparent;
-    color: #91918e;
+    color: #6b6b68;
     font-size: 14px;
     cursor: pointer;
     display: flex;
@@ -251,7 +251,7 @@
     align-items: center;
     justify-content: center;
     font-size: 14px;
-    color: #91918e;
+    color: #6b6b68;
     z-index: 601;
     transition: background 0.12s, opacity 0.2s;
 }
@@ -281,7 +281,7 @@
     background: transparent;
     cursor: pointer;
     font-size: 10px;
-    color: #91918e;
+    color: #6b6b68;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -309,7 +309,7 @@
 
 .left-sidebar-sort-label {
     font-size: 11px;
-    color: #91918e;
+    color: #6b6b68;
     user-select: none;
     white-space: nowrap;
 }
@@ -394,7 +394,7 @@
     padding: 8px 12px 4px 12px;
     font-size: 11px;
     font-weight: 600;
-    color: #91918e;
+    color: #6b6b68;
     text-transform: uppercase;
     letter-spacing: 0.5px;
     user-select: none;
@@ -414,6 +414,16 @@
     color: #37352f;
 }
 
+.map-section-header--collapsible:focus {
+    outline: none;
+}
+
+.map-section-header--collapsible:focus-visible {
+    outline: 2px solid var(--primary-color);
+    outline-offset: -2px;
+    border-radius: 4px;
+}
+
 .map-section-toggle {
     font-size: 9px;
     line-height: 1;
@@ -426,7 +436,7 @@
     color: #37352f;
 }
 .map-item.archived-item .map-item-name {
-    opacity: 0.6;
+    opacity: 0.8;
 }
 
 /* Context menu – Notion style */
@@ -507,7 +517,7 @@
 }
 
 .map-search-input::placeholder {
-    color: #91918e;
+    color: #6b6b68;
 }
 
 .map-search-clear {

@@ -14,8 +14,7 @@ import {
     deleteMap,
     deleteMapMultiple,
     duplicateMap,
-    startInlineRename,
-    switchToMap
+    startInlineRename
 } from './crud.js';
 import {
     sidebarCopyItems,
@@ -25,10 +24,12 @@ import {
     sidebarRedo,
     sidebarUndo
 } from './history-clipboard.js';
+import { moveToListItem } from './list-move.js';
 import { showAreaContextMenu } from './menus.js';
 import { clearSearch, initSearch } from '../search/index.js';
 import { closeLeftSidebar, openLeftSidebar } from './panel.js';
 import { renderMapList } from './render.js';
+import { leaveHeader, stopAtArchiveHeader } from './section-header.js';
 import { clearSidebarSelection, sidebarRangeSelect, updateSidebarSelectionDisplay } from './selection.js';
 import {
     LEFT_SIDEBAR_DEFAULT,
@@ -224,6 +225,7 @@ export function initLeftSidebar() {
     // バブリングが document まで届かないため、バブル段階だと
     // 「ノードをクリックしてもナビゲーションモードが解除されない」バグになる
     document.addEventListener('mousedown', function(e) {
+        leaveHeader(e.target);
         var sidebar = document.getElementById('leftSidebar');
         if (sidebar && !sidebar.contains(e.target)) {
             window.sidebarNavigationMode = false;
@@ -390,10 +392,9 @@ export function initLeftSidebar() {
         } else {
             nextIndex = currentIndex > 0 ? currentIndex - 1 : 0;
         }
-        if (nextIndex === currentIndex) return;
+        if (nextIndex === currentIndex && (e.shiftKey || e.key === 'ArrowUp')) return;
 
         var nextId = String(items[nextIndex].dataset.mapId);
-        var nextInFav = items[nextIndex].dataset.inFav === 'true';
 
         // Shift+↑↓: 範囲選択
         if (e.shiftKey) {
@@ -402,32 +403,11 @@ export function initLeftSidebar() {
             return;
         }
 
-        // 通常の上下移動
-        clearSidebarSelection();
-        sidebarSelectedIds.add(nextId);
-        sbState.lastSelectedId = nextId;
-        sbState.anchorId = nextId;
-        sbState.lastSelectedInFav = nextInFav;
-        updateSidebarSelectionDisplay();
+        // アーカイブの見出しをまたぐときは、いったん見出しに止まる（Enter で開閉できる）
+        var neighbor = nextIndex === currentIndex ? null : items[nextIndex];
+        if (stopAtArchiveHeader(items[currentIndex], neighbor) || !neighbor) return;
 
-        var nextMeta = findMetaById(nextId);
-        if (nextMeta && nextMeta.type === 'page') {
-            switchToMap(nextMeta.id);
-            setTimeout(function() {
-                // マップ切替でリストが再描画されるため要素を探し直す。
-                // お気に入り登録ページは2箇所にあるので、移動していた側の欄のコピーへスクロールする
-                var candidates = document.querySelectorAll('#mapList .map-item[data-map-id="' + nextId + '"]');
-                for (var ci = 0; ci < candidates.length; ci++) {
-                    if ((candidates[ci].dataset.inFav === 'true') === nextInFav) {
-                        candidates[ci].scrollIntoView({ block: 'nearest' });
-                        return;
-                    }
-                }
-                if (candidates.length > 0) candidates[0].scrollIntoView({ block: 'nearest' });
-            }, 0);
-        } else {
-            items[nextIndex].scrollIntoView({ block: 'nearest' });
-        }
+        moveToListItem(neighbor);
     });
 
     // Right-click on map list empty area to create folder

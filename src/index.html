@@ -40,7 +40,7 @@
     <div class="left-sidebar-hover-zone" id="leftSidebarHoverZone"></div>
 
     <!-- Floating toggle to re-open left sidebar when collapsed -->
-    <button class="left-sidebar-float-toggle" id="leftSidebarFloatToggle" title="マイマップを開く">☰</button>
+    <button class="left-sidebar-float-toggle" id="leftSidebarFloatToggle" aria-label="マイマップを開く" title="マイマップを開く">☰</button>
 
     <!-- Left Sidebar (My Maps) -->
     <div class="left-sidebar" id="leftSidebar">
@@ -48,19 +48,19 @@
             <div class="left-sidebar-header">
                 <div class="left-sidebar-header-top">
                     <span class="left-sidebar-header-label">マイマップ</span>
-                    <div class="left-sidebar-toggle-btn" id="leftSidebarToggle" title="サイドバーを閉じる">«</div>
+                    <div class="left-sidebar-toggle-btn" id="leftSidebarToggle" role="button" aria-label="サイドバーを閉じる" title="サイドバーを閉じる">«</div>
                 </div>
                 <div class="left-sidebar-sort-row">
                     <span class="left-sidebar-sort-label">アルファベット順</span>
                     <label class="sort-toggle-switch" id="sortToggle">
-                        <input type="checkbox" id="sortToggleInput">
+                        <input type="checkbox" id="sortToggleInput" aria-label="アルファベット順">
                         <span class="sort-toggle-slider"></span>
                     </label>
                 </div>
                 <div class="left-sidebar-sort-row">
                     <span class="left-sidebar-sort-label">タイトルに日付</span>
                     <label class="sort-toggle-switch" id="titleDateToggle">
-                        <input type="checkbox" id="titleDateToggleInput">
+                        <input type="checkbox" id="titleDateToggleInput" aria-label="タイトルに日付">
                         <span class="sort-toggle-slider"></span>
                     </label>
                 </div>
@@ -121,7 +121,7 @@
     </div>
 
     <!-- Floating 🌲 toggle for right sidebar (always visible unless sidebar is open) -->
-    <button class="sidebar-float-toggle" id="sidebarFloatToggle" title="ツリーナビを開く">🌲</button>
+    <button class="sidebar-float-toggle" id="sidebarFloatToggle" aria-label="ツリーナビを開く" title="ツリーナビを開く">🌲</button>
 
     <!-- 共有ボタン：星ボタンの左。今開いているマップの共有状態を切り替える（ローカル版では build.js が削除） -->
     <div class="share-control" id="shareControl">
@@ -146,17 +146,17 @@
     </div>
 
     <!-- Canvas star button (top-right): お気に入りトグル -->
-    <button class="canvas-star-btn" id="canvasStarBtn" title="お気に入りに追加">☆</button>
+    <button class="canvas-star-btn" id="canvasStarBtn" aria-label="お気に入りに追加" title="お気に入りに追加">☆</button>
 
     <!-- Right Sidebar -->
     <div class="sidebar" id="sidebar">
         <div class="sidebar-toggle-btn" id="sidebarToggle" title="サイドバー開閉">◀</div>
         <div class="sidebar-resize-handle" id="sidebarResizeHandle"></div>
-        <button class="sidebar-mini-btn" id="sidebarMiniCopy" title="コピー">📋</button>
+        <button class="sidebar-mini-btn" id="sidebarMiniCopy" aria-label="ツリーをコピー" title="コピー">📋</button>
         <div class="sidebar-content" id="sidebarContent">
             <div class="sidebar-header">
                 <span class="sidebar-header-label">ツリーナビ</span>
-                <button class="sidebar-close-btn" id="sidebarCloseBtn" title="閉じる">✕</button>
+                <button class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="ツリーナビを閉じる" title="閉じる">✕</button>
             </div>
             <div class="sidebar-tree" id="sidebarTree"></div>
             <!-- 編集モード用のテキスト欄（罫線なしモードで[編集]を押すと表示） -->
@@ -165,7 +165,7 @@
                 <div class="sidebar-editor-gutter" aria-hidden="true"><div class="ge-inner" id="sidebarEditorGutter"></div></div>
                 <div class="sidebar-editor-highlights" id="sidebarEditorHighlights" aria-hidden="true"></div>
                 <div class="sidebar-editor-backdrop" aria-hidden="true"><div class="be-inner" id="sidebarEditorBackdrop"></div></div>
-                <textarea class="sidebar-tree-editor" id="sidebarTreeEditor" spellcheck="false" wrap="off"></textarea>
+                <textarea class="sidebar-tree-editor" id="sidebarTreeEditor" aria-label="ツリーのテキスト編集" spellcheck="false" wrap="off"></textarea>
             </div>
             <!-- 取り込みエラー表示（編集モードのみ。ツリーナビ領域側に表示） -->
             <div class="sidebar-edit-error" id="sidebarEditError" style="display:none"></div>
@@ -182,21 +182,21 @@
                     <div class="sidebar-toggle-row">
                         <span class="sidebar-toggle-label">🐣 ひよこモード</span>
                         <label class="toggle-switch" id="toggleHiyoko">
-                            <input type="checkbox" id="toggleHiyokoInput">
+                            <input type="checkbox" id="toggleHiyokoInput" aria-label="ひよこモード">
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
                     <div class="sidebar-toggle-row">
                         <span class="sidebar-toggle-label">罫線</span>
                         <label class="toggle-switch" id="toggleBorder">
-                            <input type="checkbox" id="toggleBorderInput" checked>
+                            <input type="checkbox" id="toggleBorderInput" aria-label="罫線" checked>
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
                     <div class="sidebar-toggle-row">
                         <span class="sidebar-toggle-label">グレーアウト非表示</span>
                         <label class="toggle-switch" id="toggleHideGrayout">
-                            <input type="checkbox" id="toggleHideGrayoutInput" checked>
+                            <input type="checkbox" id="toggleHideGrayoutInput" aria-label="グレーアウト非表示" checked>
                             <span class="toggle-slider"></span>
                         </label>
                     </div>
@@ -239,21 +239,21 @@
             </button>
         </div>
         <div class="expand-collapse-control" id="expandCollapseControl">
-            <button class="expand-collapse-btn" id="collapseAllBtn" title="すべて閉じる">«</button>
-            <button class="expand-collapse-btn" id="expandAllBtn" title="すべて開く">»</button>
+            <button class="expand-collapse-btn" id="collapseAllBtn" aria-label="すべて閉じる" title="すべて閉じる">«</button>
+            <button class="expand-collapse-btn" id="expandAllBtn" aria-label="すべて開く" title="すべて開く">»</button>
         </div>
         <div class="zoom-control" id="zoomControl">
-            <button class="zoom-btn" id="zoomOutBtn" title="縮小">−</button>
+            <button class="zoom-btn" id="zoomOutBtn" aria-label="縮小" title="縮小">−</button>
             <span class="zoom-display" id="zoomDisplay">100%</span>
-            <button class="zoom-btn" id="zoomInBtn" title="拡大">+</button>
+            <button class="zoom-btn" id="zoomInBtn" aria-label="拡大" title="拡大">+</button>
         </div>
         <div class="dot-control">
-            <button class="float-action-btn float-dot-btn float-dot-gray" id="grayoutFloatBtn" title="グレーアウト (Option+G)"></button>
-            <button class="float-action-btn float-dot-btn float-dot-yellow" id="highlightFloatBtn" title="ハイライト (Option+Y)"></button>
-            <button class="float-action-btn float-dot-btn float-dot-green" id="greenFloatBtn" title="緑ハイライト (Option+M)"></button>
-            <button class="float-action-btn float-dot-btn float-dot-cyan" id="cyanFloatBtn" title="水色ハイライト (Option+B)"></button>
-            <button class="float-action-btn float-dot-btn float-dot-pink" id="pinkFloatBtn" title="ピンクハイライト (Option+P)"></button>
-            <button class="float-action-btn float-redtext-btn" id="redTextFloatBtn" title="赤文字 (Option+A)">A</button>
+            <button class="float-action-btn float-dot-btn float-dot-gray" id="grayoutFloatBtn" aria-label="グレーアウト" title="グレーアウト (Option+G)"></button>
+            <button class="float-action-btn float-dot-btn float-dot-yellow" id="highlightFloatBtn" aria-label="黄色のハイライト" title="ハイライト (Option+Y)"></button>
+            <button class="float-action-btn float-dot-btn float-dot-green" id="greenFloatBtn" aria-label="緑のハイライト" title="緑ハイライト (Option+M)"></button>
+            <button class="float-action-btn float-dot-btn float-dot-cyan" id="cyanFloatBtn" aria-label="水色のハイライト" title="水色ハイライト (Option+B)"></button>
+            <button class="float-action-btn float-dot-btn float-dot-pink" id="pinkFloatBtn" aria-label="ピンクのハイライト" title="ピンクハイライト (Option+P)"></button>
+            <button class="float-action-btn float-redtext-btn" id="redTextFloatBtn" aria-label="赤文字" title="赤文字 (Option+A)">A</button>
         </div>
         <div class="link-control">
             <button class="float-action-btn float-link-btn" id="linkFloatBtn" title="選択したノードにリンクを貼る (Option+Cmd+K)" aria-label="選択したノードにリンクを貼る" disabled>
@@ -319,7 +319,7 @@
     <div class="lasso-rect" id="lassoRect"></div>
 
     <!-- Toast -->
-    <div class="toast" id="toast"></div>
+    <div class="toast" id="toast" role="status"></div>
 
     <!-- Save Indicator -->
     <div id="saveIndicator"></div>
@@ -377,8 +377,8 @@
 
     <!-- Migration Dialog -->
     <div id="migrationOverlay">
-        <div class="migration-card">
-            <h2 class="migration-title">📦 データの移行</h2>
+        <div class="migration-card" role="dialog" aria-modal="true" aria-labelledby="migrationTitle">
+            <h2 id="migrationTitle" class="migration-title">📦 データの移行</h2>
             <div class="migration-body">
                 このブラウザに保存されているマインドマップデータを、ログイン中のアカウントへ移行します。
                 <div class="migration-account" id="migrationAccount"></div>
@@ -394,27 +394,27 @@
 
     <!-- Share Dialog -->
     <div id="shareOverlay">
-        <div class="share-card">
+        <div class="share-card" role="dialog" aria-modal="true" aria-labelledby="shareTitle">
             <div class="share-card-header">
-                <h2 class="share-card-title">🔗 共有</h2>
-                <button class="share-card-close" id="shareCloseBtn">✕</button>
+                <h2 id="shareTitle" class="share-card-title">🔗 共有</h2>
+                <button class="share-card-close" id="shareCloseBtn" aria-label="閉じる">✕</button>
             </div>
             <div class="share-toggle-row">
                 <span class="share-toggle-label">このマップを共有する</span>
                 <label class="share-toggle-switch">
-                    <input type="checkbox" id="shareToggleInput">
+                    <input type="checkbox" id="shareToggleInput" aria-label="このマップを共有する">
                     <span class="share-toggle-slider"></span>
                 </label>
             </div>
             <div class="share-url-box" id="shareUrlBox">
-                <input type="text" class="share-url-input" id="shareUrlInput" readonly>
+                <input type="text" class="share-url-input" id="shareUrlInput" aria-label="共有URL" readonly>
                 <div class="share-actions-row">
                     <button class="share-copy-btn" id="shareUrlCopyBtn">URLをコピー</button>
                     <!-- 共同編集トグル（共有ONのときだけ表示） -->
                     <div class="share-collab-toggle" id="shareCollabRow">
                         <span class="share-collab-label">共同編集を許可</span>
                         <label class="share-toggle-switch">
-                            <input type="checkbox" id="collabToggleInput">
+                            <input type="checkbox" id="collabToggleInput" aria-label="共同編集を許可">
                             <span class="share-toggle-slider share-toggle-slider--collab"></span>
                         </label>
                     </div>
@@ -425,8 +425,8 @@
 
     <!-- お守りバックアップ確認（共同編集をONにするとき） -->
     <div id="backupConfirmOverlay" class="collab-modal-overlay">
-        <div class="collab-modal-card">
-            <h2 class="collab-modal-title">🛟 お守りバックアップ</h2>
+        <div class="collab-modal-card" role="dialog" aria-modal="true" aria-labelledby="backupConfirmTitle">
+            <h2 id="backupConfirmTitle" class="collab-modal-title">🛟 お守りバックアップ</h2>
             <p class="collab-modal-desc">共同編集を始めると、URLを知っている人は<br>誰でもこのマップを編集できます。<br><br>今の状態のコピーを保存しますか？</p>
             <div class="collab-modal-btns">
                 <button class="collab-modal-btn-primary" id="backupYesBtn">はい</button>
@@ -438,8 +438,8 @@
 
     <!-- 共有オフの確認（右上の共有ボタンで「オフ」を選んだとき） -->
     <div id="shareOffConfirmOverlay" class="collab-modal-overlay">
-        <div class="collab-modal-card">
-            <h2 class="collab-modal-title">共有をオフにしますか？</h2>
+        <div class="collab-modal-card" role="dialog" aria-modal="true" aria-labelledby="shareOffConfirmTitle">
+            <h2 id="shareOffConfirmTitle" class="collab-modal-title">共有をオフにしますか？</h2>
             <p class="collab-modal-desc">今のURLではこのマップを見られなくなります。<br>もう一度共有すると、新しいURLに変わります。</p>
             <div class="collab-modal-btns">
                 <button class="collab-modal-btn-primary" id="shareOffYesBtn">オフにする</button>
@@ -450,8 +450,8 @@
 
     <!-- 共有中のマップをアーカイブするときの確認 -->
     <div id="archiveShareConfirmOverlay" class="collab-modal-overlay">
-        <div class="collab-modal-card">
-            <h2 class="collab-modal-title">共有中のマップが<span id="archiveShareCount"></span>件あります</h2>
+        <div class="collab-modal-card" role="dialog" aria-modal="true" aria-labelledby="archiveShareConfirmTitle">
+            <h2 id="archiveShareConfirmTitle" class="collab-modal-title">共有中のマップが<span id="archiveShareCount"></span>件あります</h2>
             <p class="collab-modal-desc">アーカイブすると目に入りにくくなり、<br>公開したままなのを忘れやすくなります。</p>
             <div class="collab-modal-btns collab-modal-btns--column">
                 <button class="collab-modal-btn-primary" id="archiveShareOffBtn">共有をオフにしてアーカイブ</button>
@@ -463,10 +463,10 @@
 
     <!-- ゲストのニックネーム入力（共同編集URLを開いたとき） -->
     <div id="nicknameOverlay" class="collab-modal-overlay">
-        <div class="collab-modal-card">
-            <h2 class="collab-modal-title">🤝 このマップは共同編集モードです</h2>
+        <div class="collab-modal-card" role="dialog" aria-modal="true" aria-labelledby="nicknameTitle">
+            <h2 id="nicknameTitle" class="collab-modal-title">🤝 このマップは共同編集モードです</h2>
             <p class="collab-modal-desc">表示する名前を入力してください</p>
-            <input type="text" class="collab-nickname-input" id="nicknameInput" placeholder="例：もりた" maxlength="20" autocomplete="off">
+            <input type="text" class="collab-nickname-input" id="nicknameInput" aria-label="表示する名前" placeholder="例：もりた" maxlength="20" autocomplete="off">
             <div class="collab-modal-btns">
                 <button class="collab-modal-btn-primary" id="nicknameJoinBtn">参加する</button>
             </div>

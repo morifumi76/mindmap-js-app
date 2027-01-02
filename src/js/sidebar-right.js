@@ -139,13 +139,17 @@ var TOOLBAR_GAP = 12;        // ツールバーの左右に残す余白
 var LEFT_TOGGLE_SPACE = 40;  // 左サイドバーを閉じたときに出る開閉ボタンの幅＋余白
 var STAR_BTN_SPACE = 48;     // 星ボタンの幅＋右端の余白
 
-// 右上の共有ボタン（クラウド版のみ）が、左寄せのツールバーと重ならない並べ方を選ぶ。
+// 右上の星ボタンと共有ボタン（共有はクラウド版のみ）が、左寄せのツールバーと重ならない並べ方を選ぶ。
 // 入りきらないときは「リンクをコピー」をアイコンだけに縮め、それでも無理なら2段目へ下げる
-function arrangeShareControl(toolbarRight, rightW) {
-    var share = document.getElementById('shareControl');
-    if (!share || share.offsetWidth === 0) return;
+function arrangeTopRightBtns(toolbarRight, rightW) {
     var body = document.body;
     var starLeft = window.innerWidth - rightW - STAR_BTN_SPACE;
+    var star = document.getElementById('canvasStarBtn');
+    // 星ボタンまでツールバーに重なる幅では、星ボタンも共有ボタンと一緒に2段目へ下げる
+    var isStarBelow = !!star && star.offsetWidth > 0 && toolbarRight + TOOLBAR_GAP > starLeft;
+    body.classList.toggle('star-btn-below', isStarBelow);
+    var share = document.getElementById('shareControl');
+    if (!share || share.offsetWidth === 0) return;
     var fits = function() {
         return toolbarRight + TOOLBAR_GAP <= starLeft - share.offsetWidth - TOOLBAR_GAP;
     };
@@ -174,7 +178,7 @@ export function updateFloatBtnsPosition() {
     // 右上の共有ボタン・参加者アイコン・共有中の帯は、左右のサイドバーを避けて置く（CSS側で参照）
     document.body.style.setProperty('--left-sidebar-width', leftW + 'px');
     document.body.style.setProperty('--right-sidebar-width', rightW + 'px');
-    arrangeShareControl(toolbarLeft + btnsContainer.offsetWidth, rightW);
+    arrangeTopRightBtns(toolbarLeft + btnsContainer.offsetWidth, rightW);
 
     // 星ボタンの位置: 右上固定、サイドバー開時はその幅分左にずれる
     var starBtn = document.getElementById('canvasStarBtn');

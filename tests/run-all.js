@@ -21,6 +21,7 @@ const TEST_FILES = [
     'node-height.test.js',
     'undo-decorations.test.js',
     'left-sidebar.test.js',
+    'accessibility.test.js',
     'relations-reconnect.test.js',
     'vertical-layout.test.js',
     'link.test.js',

@@ -169,7 +169,7 @@
 
 .relation-label.empty-placeholder:empty::before {
     content: 'メモ';
-    color: #b0aea3;
+    color: #6b6b68;
     pointer-events: none;
 }
 

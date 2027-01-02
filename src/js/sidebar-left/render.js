@@ -6,6 +6,7 @@ import { archiveMaps, getArchiveTargets } from './archive.js';
 import { startInlineRename, switchToMap } from './crud.js';
 import { clearMapDragIndicators, handleFavDrop, handleMapDrop } from './dnd.js';
 import { showContextMenu, showFolderContextMenu } from './menus.js';
+import { createSectionHeader, keepHeaderFocus } from './section-header.js';
 import { clearSidebarSelection, sidebarRangeSelect, updateSidebarSelectionDisplay } from './selection.js';
 import { mapDragState, sbState, sidebarSelectedIds } from './state.js';
 
@@ -78,20 +79,21 @@ export function renderMapList() {
         return false;
     }
 
+    var restoreHeaderFocus = keepHeaderFocus();
     list.innerHTML = '';
 
     // --- お気に入りセクション（常時表示・折りたたみ対応） ---
     var FAV_COLLAPSE_KEY = 'mindmap-fav-collapsed';
     var isFavCollapsed = localStorage.getItem(FAV_COLLAPSE_KEY) === '1';
 
-    var favHeader = document.createElement('div');
-    favHeader.className = 'map-section-header map-section-header--collapsible';
-    favHeader.innerHTML = '<span class="map-section-toggle">' + (isFavCollapsed ? '►' : '▼') + '</span> お気に入り';
-    favHeader.title = isFavCollapsed ? '展開' : '折りたたむ';
-    favHeader.addEventListener('click', function() {
-        isFavCollapsed = !isFavCollapsed;
-        try { localStorage.setItem(FAV_COLLAPSE_KEY, isFavCollapsed ? '1' : '0'); } catch(e) {}
-        renderMapList();
+    var favHeader = createSectionHeader({
+        id: 'favHeader',
+        label: 'お気に入り',
+        isOpen: !isFavCollapsed,
+        onToggle: function() {
+            try { localStorage.setItem(FAV_COLLAPSE_KEY, isFavCollapsed ? '0' : '1'); } catch(e) {}
+            renderMapList();
+        }
     });
     list.appendChild(favHeader);
 
@@ -107,14 +109,14 @@ export function renderMapList() {
     var PRIV_COLLAPSE_KEY = 'mindmap-priv-collapsed';
     var isPrivCollapsed = localStorage.getItem(PRIV_COLLAPSE_KEY) === '1';
 
-    var privHeader = document.createElement('div');
-    privHeader.className = 'map-section-header map-section-header--collapsible';
-    privHeader.innerHTML = '<span class="map-section-toggle">' + (isPrivCollapsed ? '►' : '▼') + '</span> プライベート';
-    privHeader.title = isPrivCollapsed ? '展開' : '折りたたむ';
-    privHeader.addEventListener('click', function() {
-        isPrivCollapsed = !isPrivCollapsed;
-        try { localStorage.setItem(PRIV_COLLAPSE_KEY, isPrivCollapsed ? '1' : '0'); } catch(e) {}
-        renderMapList();
+    var privHeader = createSectionHeader({
+        id: 'privHeader',
+        label: 'プライベート',
+        isOpen: !isPrivCollapsed,
+        onToggle: function() {
+            try { localStorage.setItem(PRIV_COLLAPSE_KEY, isPrivCollapsed ? '0' : '1'); } catch(e) {}
+            renderMapList();
+        }
     });
     list.appendChild(privHeader);
 
@@ -149,6 +151,7 @@ export function renderMapList() {
 
     renderFolderChildren(null, 0);
     renderArchiveSection(list, archivedPages);
+    restoreHeaderFocus();
     updateSidebarSelectionDisplay();
     updateCanvasStarBtn();
     refreshSearch();
@@ -162,14 +165,14 @@ var ARCHIVE_OPEN_KEY = 'mindmap-archive-open';
 
 function renderArchiveSection(list, archivedPages) {
     var isOpen = localStorage.getItem(ARCHIVE_OPEN_KEY) === '1';
-    var header = document.createElement('div');
-    header.id = 'archiveHeader';
-    header.className = 'map-section-header map-section-header--collapsible';
-    header.innerHTML = '<span class="map-section-toggle">' + (isOpen ? '▼' : '►') + '</span> アーカイブ（' + archivedPages.length + '）';
-    header.title = isOpen ? '折りたたむ' : '展開';
-    header.addEventListener('click', function() {
-        try { localStorage.setItem(ARCHIVE_OPEN_KEY, isOpen ? '0' : '1'); } catch(e) {}
-        renderMapList();
+    var header = createSectionHeader({
+        id: 'archiveHeader',
+        label: 'アーカイブ（' + archivedPages.length + '）',
+        isOpen: isOpen,
+        onToggle: function() {
+            try { localStorage.setItem(ARCHIVE_OPEN_KEY, isOpen ? '0' : '1'); } catch(e) {}
+            renderMapList();
+        }
     });
     header.addEventListener('dragover', function(e) {
         if (!mapDragState.draggingId) return;
@@ -241,6 +244,7 @@ function createFolderElement(folder, hasPages, isCollapsed, isDndEnabled, depth,
     menuBtn.className = 'map-item-menu-btn';
     menuBtn.textContent = '⋯';
     menuBtn.title = 'メニュー';
+    menuBtn.setAttribute('aria-label', folder.name + ' のメニュー');
 
     item.appendChild(name);
     item.appendChild(menuBtn);
@@ -402,13 +406,16 @@ function createPageElement(page, isActive, isDndEnabled, depth, inFavSection) {
         var pinEl = document.createElement('span');
         pinEl.className = 'map-item-pin';
         pinEl.textContent = ' 📌';
+        pinEl.setAttribute('aria-hidden', 'true');
         name.appendChild(pinEl);
+        item.setAttribute('aria-current', 'true');
     }
 
     var menuBtn = document.createElement('button');
     menuBtn.className = 'map-item-menu-btn';
     menuBtn.textContent = '⋯';
     menuBtn.title = 'メニュー';
+    menuBtn.setAttribute('aria-label', page.name + ' のメニュー');
 
     item.appendChild(name);
     item.appendChild(menuBtn);
@@ -552,4 +559,5 @@ function updateCanvasStarBtn() {
     btn.textContent = meta.starred ? '★' : '☆';
     btn.classList.toggle('starred', !!meta.starred);
     btn.title = meta.starred ? 'お気に入りから外す' : 'お気に入りに追加';
+    btn.setAttribute('aria-label', btn.title);
 }

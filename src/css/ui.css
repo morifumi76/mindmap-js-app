@@ -10,7 +10,7 @@
     border: none;
     border-radius: 8px;
     background: #fff;
-    color: #c4c4c0;
+    color: #8a8a86;
     font-size: 20px;
     cursor: pointer;
     display: flex;
@@ -20,6 +20,11 @@
     box-shadow: 0 1px 4px rgba(0,0,0,0.12), 0 0 0 1px rgba(0,0,0,0.04);
     transition: background 0.12s, color 0.12s;
     line-height: 1;
+}
+
+/* ツールバーと重なる幅では2段目へ下げる */
+body.star-btn-below .canvas-star-btn {
+    top: 56px;
 }
 
 .canvas-star-btn:hover {
