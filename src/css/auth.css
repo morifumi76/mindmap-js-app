@@ -535,7 +535,7 @@ body.readonly-mode .canvas-float-btns {
 .footer-info-link {
     font-family: 'Meiryo UI', Meiryo, sans-serif;
     font-size: 11px;
-    color: #9b9a97;
+    color: #6b6b68;
     text-decoration: none;
     text-align: center;
     transition: color 0.15s;
@@ -549,7 +549,7 @@ body.readonly-mode .canvas-float-btns {
 .footer-version {
     font-family: 'Meiryo UI', Meiryo, sans-serif;
     font-size: 11px;
-    color: #9b9a97;
+    color: #6b6b68;
     text-align: center;
     user-select: none;
 }
@@ -670,6 +670,9 @@ body.share-control-below .share-control {
     top: 56px;
     right: calc(12px + var(--right-sidebar-width, 0px));
 }
+body.star-btn-below .share-control {
+    right: calc(56px + var(--right-sidebar-width, 0px));
+}
 .share-control-btn {
     display: flex;
     align-items: center;
@@ -758,7 +761,7 @@ body.share-control-below .share-control {
     display: block;
     margin-top: 2px;
     font-size: 11px;
-    color: #787774;
+    color: #6b6b68;
 }
 
 /* ========================================
