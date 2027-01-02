@@ -1,11 +1,12 @@
 // クラウド版: 共有ダイアログ（共有リンクの発行・解除・共同編集の許可）
 import { showToast } from '../utils.js';
 import { confirmCollabStart } from './share-confirm.js';
-import { SHARE_MODE, getShareMode, startCollab, startSharing, stopCollab, stopSharing } from './share-mode.js';
+import { SHARE_MODE, describeShareError, getShareMode, startCollab, startSharing, stopCollab, stopSharing } from './share-mode.js';
 import { buildShareUrl, initShareLinkButton } from './share-link.js';
 import { initShareMenu } from './share-menu.js';
 
 // ---- Share dialog ----
+var ERROR_TOAST_MS = 5000;
 var shareDialogTargetId = null; // showShareDialog で開いたマップのID
 
 export function initShareDialog() {
@@ -41,20 +42,20 @@ export function initShareDialog() {
                 startSharing(mapId).then(function(shareId) {
                     setShareUrl(shareId, urlInput, urlBox);
                     setCollabRowVisible(true, false);
-                }).catch(function() {
+                }).catch(function(err) {
                     toggleInput.checked = false;
-                    showToast('共有の設定に失敗しました');
+                    showToast(describeShareError('共有の設定に失敗しました', err), ERROR_TOAST_MS);
                 });
             } else {
                 stopSharing(mapId).then(function() {
                     urlBox.classList.remove('show');
                     urlInput.value = '';
                     setCollabRowVisible(false, false);
-                }).catch(function() {
+                }).catch(function(err) {
                     toggleInput.checked = true;
                     // 共同編集だけ先にOFFになっている場合があるため、実際の状態に合わせる
                     setCollabRowVisible(true, getShareMode(mapId) === SHARE_MODE.COLLAB);
-                    showToast('共有の解除に失敗しました');
+                    showToast(describeShareError('共有の解除に失敗しました', err), ERROR_TOAST_MS);
                 });
             }
         });
@@ -71,16 +72,16 @@ export function initShareDialog() {
                     return startCollab(mapId).then(function() {
                         showToast('共同編集を開始しました');
                     });
-                }).catch(function() {
+                }).catch(function(err) {
                     collabInput.checked = false;
-                    showToast('共同編集の設定に失敗しました');
+                    showToast(describeShareError('共同編集の設定に失敗しました', err), ERROR_TOAST_MS);
                 });
             } else {
                 stopCollab(mapId).then(function() {
                     showToast('共同編集を終了しました');
-                }).catch(function() {
+                }).catch(function(err) {
                     collabInput.checked = true;
-                    showToast('共同編集の解除に失敗しました');
+                    showToast(describeShareError('共同編集の解除に失敗しました', err), ERROR_TOAST_MS);
                 });
             }
         });
@@ -117,13 +118,20 @@ window.showShareDialog = function(localId) {
     if (urlBox) urlBox.classList.remove('show');
     if (urlInput) urlInput.value = '';
     setCollabRowVisible(false, false);
-    // Load current share state
+    if (toggleInput) toggleInput.disabled = true; // 今の状態が分かるまで切り替えさせない
     window._supa.getShareInfo(localId).then(function(info) {
+        if (shareDialogTargetId !== localId) return; // 待っている間に別のマップで開き直された
+        if (toggleInput) toggleInput.disabled = false;
         if (info && info.is_public && info.share_id) {
             if (toggleInput) toggleInput.checked = true;
             setShareUrl(info.share_id, urlInput, urlBox);
             setCollabRowVisible(true, !!info.allow_collab);
         }
+    }).catch(function(err) {
+        console.error('[share-dialog] load failed', err);
+        if (shareDialogTargetId !== localId) return;
+        overlay.classList.remove('show');
+        showToast('⚠️ 共有の状態を確認できませんでした。時間をおいてもう一度お試しください', ERROR_TOAST_MS);
     });
     overlay.classList.add('show');
 };

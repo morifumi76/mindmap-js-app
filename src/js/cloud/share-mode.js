@@ -4,6 +4,7 @@ import { renderMapList } from '../sidebar-left/render.js';
 import { trackStateWrite } from '../sidebar-left/cloud-sync.js';
 import { findMetaById, getMapDataKey, getMetaList, saveMetaList, saveToLocalStorage } from '../storage.js';
 import { broadcastCollabEnd, isCollabActiveFor, stopCollabSession } from './collab-engine.js';
+import { PENDING, getPending } from './pending-store.js';
 import { flushSupabaseSyncImmediate } from './sync.js';
 
 export var SHARE_MODE = { OFF: 'off', SHARE: 'share', COLLAB: 'collab' };
@@ -13,6 +14,21 @@ export function getShareMode(mapId) {
     var meta = mapId ? findMetaById(mapId) : null;
     if (!meta || !meta.isPublic) return SHARE_MODE.OFF;
     return meta.allowCollab ? SHARE_MODE.COLLAB : SHARE_MODE.SHARE;
+}
+
+// 切り替えの通信を見守る。失敗したときは、返事だけが届かず実際には切り替わっていることもあるので、
+// クラウドの今の状態を取り込んで表示を合わせる（live-refresh.js）
+function trackShareWrite(promise) {
+    return trackStateWrite(promise).catch(function(err) {
+        if (window._onMapOpened) window._onMapOpened();
+        throw err;
+    });
+}
+
+// 失敗したときの案内文
+export function describeShareError(message, err) {
+    var isNotUpdated = !!err && err.code === 'NOT_UPDATED';
+    return '⚠️ ' + message + (isNotUpdated ? '。ログインが切れている可能性があります。画面を再読み込みしてください' : '');
 }
 
 function updateLocalShareMeta(mapId, isPublic, shareId, allowCollab) {
@@ -34,7 +50,7 @@ function updateLocalShareMeta(mapId, isPublic, shareId, allowCollab) {
 function ensureMapSaved(mapId) {
     saveToLocalStorage();
     return flushSupabaseSyncImmediate().then(function() {
-        if (window._supa.getSupabaseMapId(mapId)) return;
+        if (window._supa.getSupabaseMapId(mapId) && !getPending(PENDING.CONTENT, mapId)) return;
         var meta = findMetaById(mapId);
         var raw = localStorage.getItem(getMapDataKey(mapId));
         if (!meta || !raw) throw new Error('共有するマップのデータがありません');
@@ -46,7 +62,7 @@ function ensureMapSaved(mapId) {
 // すでに共有中（別の端末でONにした場合など）なら配布済みURLを保つため同じIDを使い、
 // オフからの開始では毎回新しいIDを発行する（古いURLは無効になる＝流出対策）
 export function startSharing(mapId) {
-    return trackStateWrite(enableSharing(mapId));
+    return trackShareWrite(enableSharing(mapId));
 }
 
 function enableSharing(mapId) {
@@ -67,7 +83,7 @@ function enableSharing(mapId) {
 
 // 共有を終了する。共同編集も必ずOFFへ戻す（消し忘れ事故の防止）
 export function stopSharing(mapId) {
-    return trackStateWrite(stopCollab(mapId).then(function() {
+    return trackShareWrite(stopCollab(mapId).then(function() {
         return window._supa.disableShare(mapId);
     }).then(function() {
         updateLocalShareMeta(mapId, false, null, false);
@@ -76,21 +92,22 @@ export function stopSharing(mapId) {
 
 // 共有中のマップで共同編集を許可する（URLは変わらない）
 export function startCollab(mapId) {
-    return trackStateWrite(window._supa.setCollabEnabled(mapId, true).then(function() {
+    return trackShareWrite(window._supa.setCollabEnabled(mapId, true).then(function() {
         var meta = findMetaById(mapId);
         updateLocalShareMeta(mapId, true, meta ? meta.shareId : null, true);
     }));
 }
 
 // 共同編集をOFFにする:
-// 参加中のゲストへ終了イベントを送ってから自分も退室し、DBのフラグを下ろす
+// 編集の許可を下ろせたことを確かめてから、ゲストへ終了を知らせて自分も退室する
+// （先に退室すると、許可を下ろせなかったときも終わったように見えてしまう）
 export function stopCollab(mapId) {
     var wasInSession = isCollabActiveFor(mapId);
-    if (wasInSession) {
-        broadcastCollabEnd();
-        stopCollabSession();
-    }
-    return trackStateWrite(window._supa.setCollabEnabled(mapId, false).then(function() {
+    return trackShareWrite(window._supa.setCollabEnabled(mapId, false).then(function() {
+        if (isCollabActiveFor(mapId)) {
+            broadcastCollabEnd();
+            stopCollabSession();
+        }
         var meta = findMetaById(mapId);
         updateLocalShareMeta(mapId, !!(meta && meta.isPublic), meta ? meta.shareId : null, false);
         // 最後に保存したのがゲストでも、次の自分の編集が「食い違い」と判断されないようにする

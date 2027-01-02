@@ -16,14 +16,20 @@ export function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
 }
 
-// HTMLエスケープ（innerHTML に本文を流し込む前の無害化）
+// HTMLエスケープ（innerHTML に本文や属性の値を流し込む前の無害化）
 export function escapeHtml(s) {
-    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
 // HTMLエスケープしつつ改行を <br> に変換（ノード本文の複数行表示用）
 export function escapeHtmlWithBreaks(s) {
     return escapeHtml(s).replace(/\n/g, '<br>');
+}
+
+// リンクとして開いてよいURLか（javascript: などを開かせない）
+export function isWebUrl(url) {
+    return typeof url === 'string' && /^https?:\/\//i.test(url);
 }
 
 // action: { label, onClick } を渡すと、押せるボタンを右に付ける（「元に戻す」など）

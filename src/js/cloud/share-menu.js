@@ -4,9 +4,10 @@ import { currentMapId } from '../state.js';
 import { updateFloatBtnsPosition } from '../sidebar-right.js';
 import { showToast } from '../utils.js';
 import { confirmCollabStart, confirmShareOff } from './share-confirm.js';
-import { SHARE_MODE, getShareMode, startCollab, startSharing, stopCollab, stopSharing } from './share-mode.js';
+import { SHARE_MODE, describeShareError, getShareMode, startCollab, startSharing, stopCollab, stopSharing } from './share-mode.js';
 
 var MODE_LABELS = { off: '共有', share: '共有中', collab: '共同編集中' };
+var ERROR_TOAST_MS = 5000;
 var isSwitching = false; // 切り替え中の連打防止
 
 export function updateShareMenu() {
@@ -59,7 +60,7 @@ function onModeClick(to) {
         if (changed) showToast(getDoneMessage(from, to));
     }).catch(function(err) {
         console.error('[share-menu] switch failed', err);
-        showToast('⚠️ 共有の切り替えに失敗しました');
+        showToast(describeShareError('共有の切り替えに失敗しました', err), ERROR_TOAST_MS);
     }).then(function() {
         isSwitching = false;
         updateShareMenu();

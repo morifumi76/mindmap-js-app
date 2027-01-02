@@ -230,7 +230,7 @@ export function renderSidebarTree() {
         var isSelected = selectedNodeIds.has(line.nodeId);
         var cls = 'sidebar-preview-line' + (isSelected ? ' active' : '');
         var escaped = escapeHtml(line.text);
-        html += '<span class="' + cls + '" data-sid="' + line.nodeId + '">' + escaped + '</span>';
+        html += '<span class="' + cls + '" data-sid="' + escapeHtml(line.nodeId) + '">' + escaped + '</span>';
     }
     html += '</pre>';
     tree.innerHTML = html;

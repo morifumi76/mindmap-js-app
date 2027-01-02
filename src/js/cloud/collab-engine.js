@@ -32,6 +32,7 @@ import {
 } from '../state.js';
 import { findMetaById, getMapDataKey, isSharedReadonly } from '../storage.js';
 import { render } from '../render.js';
+import { isValidOp, isValidTree, toSafePeer } from './remote-data.js';
 
 // 色状態（6種）の取得・設定関数の対応表。色の同期イベント（t:'color'）で使う
 var COLOR_KINDS = {
@@ -425,7 +426,7 @@ function onEditingInput(e) {
 // 受信側
 // ========================================
 function onRemoteOp(op) {
-    if (!session || !op || op.sender === session.clientId) return;
+    if (!session || !isValidOp(op) || op.sender === session.clientId) return;
     // イベントが届いた＝接続は生きている。切断バナーが出ていたら復旧処理を行う
     noteConnectionAlive();
     // 制御メッセージ（最新状態の受け渡し・一致確認）はツリーに適用しない
@@ -490,7 +491,7 @@ function onPresenceSync(state) {
     presencePeers = {};
     for (var key in state) {
         var metas = state[key];
-        if (metas && metas.length > 0) presencePeers[key] = metas[metas.length - 1];
+        if (metas && metas.length > 0) presencePeers[key] = toSafePeer(metas[metas.length - 1]);
     }
     // ニックネーム未入力のゲスト: 既存の「ゲストN」の最大値+1 で自動採番する（初回同期時のみ）
     if (session && session.autoName) {
@@ -609,7 +610,7 @@ function handleRecovered() {
     session.hadDisconnect = false;
     // 切断中に取りこぼした操作を埋めるため、DBから最新データを取り直してから同期を再開する
     window._supa.fetchSharedMap(session.shareId).then(function(result) {
-        if (!result || !result.data || !session) return;
+        if (!result || !result.data || !session || !isValidTree(result.data.root)) return;
         applyingRemote = true;
         try {
             mindMapData.root = deepClone(result.data.root);
