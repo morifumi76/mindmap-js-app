@@ -139,7 +139,7 @@ export function initLeftSidebar() {
         setCtxMenuTargetMapId(null);
 
         if (action === 'rename') {
-            startInlineRename(targetId);
+            startInlineRename(targetId, { inFav: sbState.menuInFav });
         } else if (action === 'duplicate') {
             duplicateMap(targetId);
         } else if (action === 'delete') {
@@ -280,7 +280,7 @@ export function initLeftSidebar() {
 
         // ── リネーム（Mac: Enter / Win: F2）──────────────────────────────────
         if (isRename) {
-            if (sbState.lastSelectedId) startInlineRename(sbState.lastSelectedId);
+            if (sbState.lastSelectedId) startInlineRename(sbState.lastSelectedId, { inFav: sbState.lastSelectedInFav });
             return;
         }
 

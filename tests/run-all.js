@@ -22,6 +22,7 @@ const TEST_FILES = [
     'undo-decorations.test.js',
     'left-sidebar.test.js',
     'accessibility.test.js',
+    'rename-in-place.test.js',
     'relations-reconnect.test.js',
     'vertical-layout.test.js',
     'link.test.js',
