@@ -52,13 +52,19 @@ function applySnapshot(snapshot) {
     });
 }
 
-// 履歴に戻すとき、アーカイブ状態だけは今のものを保つ
-// （アーカイブは専用の「元に戻す」で扱う。ここで変えるとクラウドの状態とずれるため）
-function keepArchivedState(snapshot) {
+// 履歴に戻しても、アーカイブと共有の状態は今のものを保つ
+// （どちらも専用の操作で切り替える。ここで変えると、公開中なのに「オフ」と表示されるなど、クラウドとずれるため）
+function keepCloudState(snapshot) {
     var current = {};
-    getMetaList().forEach(function(m) { current[m.id] = !!m.archived; });
+    getMetaList().forEach(function(m) { current[m.id] = m; });
     snapshot.forEach(function(m) {
-        if (m.type === 'page' && m.id in current) m.archived = current[m.id];
+        if (m.type !== 'page') return;
+        var now = current[m.id];
+        if (now) m.archived = !!now.archived;
+        // 今は一覧に無いマップ（削除したものなど）は、共有していない状態で戻す
+        m.isPublic = !!(now && now.isPublic);
+        m.shareId = (now && now.shareId) || null;
+        m.allowCollab = !!(now && now.allowCollab);
     });
     return snapshot;
 }
@@ -66,7 +72,7 @@ function keepArchivedState(snapshot) {
 export function sidebarUndo() {
     if (sbState.historyPos <= 0) { showToast('これ以上戻せません'); return; }
     sbState.historyPos--;
-    var snapshot = keepArchivedState(JSON.parse(sbState.history[sbState.historyPos]));
+    var snapshot = keepCloudState(JSON.parse(sbState.history[sbState.historyPos]));
     applySnapshot(snapshot);
     var meta = findMetaById(currentMapId);
     if (!meta) {
@@ -81,7 +87,7 @@ export function sidebarUndo() {
 export function sidebarRedo() {
     if (sbState.historyPos >= sbState.history.length - 1) { showToast('やり直す操作がありません'); return; }
     sbState.historyPos++;
-    var snapshot = keepArchivedState(JSON.parse(sbState.history[sbState.historyPos]));
+    var snapshot = keepCloudState(JSON.parse(sbState.history[sbState.historyPos]));
     applySnapshot(snapshot);
     var meta = findMetaById(currentMapId);
     if (!meta) {

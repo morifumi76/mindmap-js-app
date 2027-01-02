@@ -389,34 +389,45 @@ async function setMapsArchived(localIds, archived) {
 }
 
 // ---- Share ----
+const SHARE_ID_CHARS = 'abcdefghijklmnopqrstuvwxyz0123456789';
+const SHARE_ID_LENGTH = 16;
+
+// 番号を推測して開かれないよう、推測しにくい乱数で作る
 function generateShareId() {
-    const chars = 'abcdefghijklmnopqrstuvwxyz0123456789';
-    let id = '';
-    for (let i = 0; i < 16; i++) id += chars[Math.floor(Math.random() * chars.length)];
-    return id;
+    const numbers = crypto.getRandomValues(new Uint32Array(SHARE_ID_LENGTH));
+    return Array.from(numbers, n => SHARE_ID_CHARS[n % SHARE_ID_CHARS.length]).join('');
+}
+
+// 共有の設定を変える。ログインが切れていると、エラーにならずに「0件」や「設定は元のまま」で
+// 返ってくるので、実際に変わったことを値で確かめる（公開されたままなのに「オフ」と表示されるのを防ぐ）
+async function updateShareSettings(uuid, values) {
+    const { data, error } = await supabase.from('maps').update(values).eq('id', uuid).select('is_public, share_id, allow_collab');
+    if (error) throw error;
+    const isChanged = data.length === 1 && Object.keys(values).every(key => data[0][key] === values[key]);
+    if (!isChanged) throw Object.assign(new Error('Map was not updated'), { code: 'NOT_UPDATED' });
 }
 
 async function enableShare(localId) {
     const uuid = getSupabaseMapId(localId);
     if (!uuid) throw new Error('Map not synced to Supabase yet');
     const shareId = generateShareId();
-    const { error } = await supabase.from('maps').update({ is_public: true, share_id: shareId }).eq('id', uuid);
-    if (error) throw error;
+    // 編集の許可が残ったまま公開しないよう、同時に下ろす
+    await updateShareSettings(uuid, { is_public: true, share_id: shareId, allow_collab: false });
     return shareId;
 }
 
 async function disableShare(localId) {
     const uuid = getSupabaseMapId(localId);
     if (!uuid) return;
-    const { error } = await supabase.from('maps').update({ is_public: false }).eq('id', uuid);
-    if (error) throw error; // 公開されたままなのに「オフ」と表示されるのを防ぐ
+    await updateShareSettings(uuid, { is_public: false });
 }
 
+// 調べられなかったときは例外にする（「共有していない」と取り違えないように）
 async function getShareInfo(localId) {
     const uuid = getSupabaseMapId(localId);
     if (!uuid) return null;
     const { data, error } = await supabase.from('maps').select('is_public, share_id, allow_collab').eq('id', uuid).single();
-    if (error) return null;
+    if (error) throw error;
     return data;
 }
 
@@ -437,8 +448,7 @@ async function fetchSharedMap(shareId) {
 async function setCollabEnabled(localId, on) {
     const uuid = getSupabaseMapId(localId);
     if (!uuid) throw new Error('Map not synced to Supabase yet');
-    const { error } = await supabase.from('maps').update({ allow_collab: !!on }).eq('id', uuid);
-    if (error) throw error;
+    await updateShareSettings(uuid, { allow_collab: !!on });
 }
 
 // ゲスト用のデータ保存（share_id 経由・ログイン不要）。

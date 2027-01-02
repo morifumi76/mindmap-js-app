@@ -19,7 +19,7 @@ import {
     viewState
 } from './state.js';
 import { saveToLocalStorage } from './storage.js';
-import { escapeHtmlWithBreaks } from './utils.js';
+import { escapeHtmlWithBreaks, isWebUrl, showToast } from './utils.js';
 import { getAllNodesInOrder } from './nodes.js';
 import { rangeSelectNode, selectNode, toggleSelectNode, updateSelectionDisplay } from './selection.js';
 import { finishEditing, startEditing } from './editing.js';
@@ -352,7 +352,8 @@ function renderNodes(node, container, positions) {
                 if (nodeData.hyperlink && nodeData.hyperlink.url) {
                     finishEditing();
                     selectNode(nodeData.id);
-                    window.open(nodeData.hyperlink.url, '_blank', 'noopener,noreferrer');
+                    if (isWebUrl(nodeData.hyperlink.url)) window.open(nodeData.hyperlink.url, '_blank', 'noopener,noreferrer');
+                    else showToast('⚠️ 安全に開けないリンクです');
                     return;
                 }
                 if (editingNodeId === nodeData.id) return;

@@ -10,6 +10,8 @@ function pick(row, columns) {
     return result;
 }
 
+const pickGiven = (values, keys) => Object.fromEntries(Object.entries(values).filter(([k]) => keys.includes(k)));
+
 function createDb() {
     const tables = { maps: [], folders: [] };
     let clock = Date.parse('2026-01-01T00:00:00Z');
@@ -43,7 +45,11 @@ function createDb() {
         const ng = (message, code) => ({ data: null, error: { message, code } });
         if (db.shouldFail(query)) return ng('temporary failure', '500');
         const isMine = (r) => r.user_id === query.userId;
-        const rows = tables[query.table].filter(r => isMine(r) && query.filters.every(([k, vs]) => vs.includes(r[k])));
+        // 共有中のマップは誰でも見られ、共同編集中なら誰でも中身を保存できる（本物の権限設定と同じ）
+        const isShared = (r) => !!r.is_public && !!r.share_id;
+        const isOpen = { select: isShared, update: (r) => isShared(r) && !!r.allow_collab };
+        const canUse = (r) => isMine(r) || !!(isOpen[query.op] && isOpen[query.op](r));
+        const rows = tables[query.table].filter(r => canUse(r) && query.filters.every(([k, vs]) => vs.includes(r[k])));
         if (query.op === 'select') {
             if (query.order) {
                 const [key, asc] = query.order;
@@ -59,7 +65,8 @@ function createDb() {
         }
         if (hasBadReference(query.table, query.values)) return ng('foreign key violation', '23503');
         if (query.op === 'update') {
-            rows.forEach(r => Object.assign(r, clone(query.values), { updated_at: now() }));
+            // 持ち主以外が変えられるのは中身だけ（ほかの項目は黙って元のまま）
+            rows.forEach(r => Object.assign(r, clone(isMine(r) ? query.values : pickGiven(query.values, ['data'])), { updated_at: now() }));
             return ok(rows);
         }
         if (query.values.user_id !== query.userId) return ng('row-level security', '42501');
