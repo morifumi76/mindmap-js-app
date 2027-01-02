@@ -113,6 +113,10 @@ async function testFind(page, h) {
     await page.click('.search-archive-toggle');
     await h.wait();
     assert(await h.nodes() === 'a2,a3,b3', 'チェックを外すと除く');
+    await page.click('.search-archive-hint');
+    await h.wait();
+    assert(await h.nodes() === 'a2,a3,b3,c1', '「アーカイブに○件あります」を押しても含められる');
+    await page.click('.search-archive-toggle');
 }
 
 async function testJump(page, h) {
@@ -143,6 +147,44 @@ async function testJump(page, h) {
     await page.keyboard.type('請求');
     await h.wait();
     assert(await h.nodes() === 'a3', '直前に編集した内容も見つかる');
+}
+
+async function testPickByKeys(page, h) {
+    console.log('\n=== Test 5b: キーで結果を選ぶ ===');
+    const before = await h.nodeCount();
+    const at = () => page.evaluate(() => { const e = document.activeElement; return e.id || e.dataset.mapId + ':' + e.dataset.nodeId; });
+    await h.search('見積');
+    await page.focus(INPUT);
+    await page.keyboard.press('ArrowDown');
+    assert(await at() === '1:root', '下矢印で最初の結果へ移る');
+    await page.keyboard.press('ArrowUp');
+    assert(await at() === 'mapSearchInput', '上矢印で検索欄に戻る');
+    await page.keyboard.press('Enter');
+    assert(await at() === '1:a2', '検索欄の Enter で最初の一致を選ぶ');
+    for (let i = 0; i < 20; i++) await page.keyboard.press('Tab');
+    assert(await page.evaluate(() => !!document.activeElement.closest('.map-search, #searchResults')), 'Tab を続けて押しても検索の外へ出ない');
+    await page.focus('.search-node[data-node-id="b3"]');
+    await page.keyboard.press('Enter');
+    await h.wait();
+    assert(await h.current() === 2 && await h.selected() === 'b3', 'Enter で開ける');
+    assert(await h.nodeCount() > 0, 'マップが表示されている');
+    await h.pick('a2');
+    assert(await h.nodeCount() === before, 'ノードは増えていない');
+
+    console.log('\n=== Test 5c: 長い文章でも一致した文字が見える ===');
+    await page.evaluate(() => {
+        const long = 'あいうえお'.repeat(12);
+        const n = (id, text, children) => ({ id, text, children: children || [] });
+        localStorage.setItem('mindmap-data-4', JSON.stringify({ root: n('root', '見積一覧',
+            [n('p1', long, [n('p2', long, [n('p3', long, [n('p4', long + '目印' + long + '合図' + long)])])])]) }));
+    });
+    await h.search('目印 合図');
+    const shown = await page.$$eval('.search-node[data-node-id="p4"] mark', marks => marks.map(m => {
+        const r = m.getBoundingClientRect(), box = m.closest('.search-node-text').getBoundingClientRect();
+        return m.textContent + (r.top >= box.top - 1 && r.bottom <= box.bottom + 1);
+    }).join(','));
+    assert(shown === '目印true,合図true', '離れた2つの言葉がどちらも見える: ' + shown);
+    await h.search('');
 }
 
 async function testKeys(page, h) {
@@ -210,6 +252,7 @@ async function testMany(page, h) {
         await testFind(page, h);
         if (process.env.SHOT_DIR) { await h.search('見積'); await page.screenshot({ path: process.env.SHOT_DIR + '/search-' + label + '.png' }); }
         await testJump(page, h);
+        await testPickByKeys(page, h);
         await testKeys(page, h);
         await testMany(page, h);
         assert(page.errors.length === 0, '画面のエラーが出ていない ' + page.errors.join(' / '));

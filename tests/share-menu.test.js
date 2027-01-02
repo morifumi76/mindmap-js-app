@@ -139,8 +139,41 @@ const WAIT_MS = 600;
     assert(await isOpen('shareOffConfirmOverlay'), 'オフの確認が出る');
     await page.keyboard.press('Tab');
     assert((await getState()).nodes === nodesBefore, '確認中のキー操作でマップが編集されない');
+    // 文章を押すと、操作先が確認画面の外へ外れる
+    await page.click('#shareOffConfirmOverlay .collab-modal-desc');
+    for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab']) await page.keyboard.press(key);
+    assert(await page.evaluate(() => !!document.activeElement.closest('#shareOffConfirmOverlay')), 'Tab は確認画面の中だけを回る');
+    await page.click('#shareOffConfirmOverlay .collab-modal-desc');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Backspace');
+    assert((await getState()).nodes === nodesBefore, '文章を押したあとのキー操作でもマップが編集されない');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(WAIT_MS);
+    assert(!await isOpen('shareOffConfirmOverlay') && (await getState()).mode === 'share', '文章を押したあとでも Esc で閉じ、共有が続く');
+    await clickMode('off');
     await press('#shareOffNoBtn');
     assert((await getState()).mode === 'share', '「やめる」で共有が続く');
+
+    console.log('\n=== Test 7b: 共有画面のスイッチとキー操作 ===');
+    await page.evaluate(() => window.showShareDialog(1));
+    await page.waitForTimeout(WAIT_MS);
+    await page.click('#shareOverlay .share-card-title');
+    for (const key of ['Tab', 'Tab', 'Tab', 'Tab', 'Tab', 'Tab']) await page.keyboard.press(key);
+    assert((await getState()).nodes === nodesBefore, '共有画面を開いている間の Tab でノードが増えない');
+    await press('#shareOverlay .share-toggle-row .share-toggle-slider');
+    assert(await isOpen('shareOffConfirmOverlay'), 'スイッチでオフにするときも確認が出る');
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(WAIT_MS);
+    assert(!await isOpen('shareOffConfirmOverlay') && await isOpen('shareOverlay'), 'Esc は手前の確認だけを閉じる');
+    assert(await page.$eval('#shareToggleInput', el => el.checked && !el.disabled) && (await getState()).mode === 'share', 'やめると、共有もスイッチもオンのまま');
+    await page.keyboard.press('Escape');
+    assert(!await isOpen('shareOverlay'), 'もう一度 Esc で共有画面が閉じる');
+    await page.click('.node.root');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(WAIT_MS);
+    assert((await getState()).nodes === nodesBefore + 1, '閉じたあとは、いつもどおり Tab でノードを足せる');
+    await page.keyboard.press('Escape');
 
     console.log('\n=== Test 8: 通信失敗時は実際の状態を表示し続ける ===');
     await page.evaluate(() => {

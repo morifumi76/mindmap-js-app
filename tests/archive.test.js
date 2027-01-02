@@ -70,6 +70,7 @@ async function testLocal(browser) {
     assert(await h.archived() === '2' && !await h.shown(2), '一覧から隠れる');
     assert(!await page.$('[data-map-id="2"][data-in-fav]'), 'お気に入りからも隠れる');
     assert((await h.header()).includes('（1）'), '件数が増える');
+    assert(/「.+」をアーカイブしました/.test(await h.toast()), '通知にマップ名が出る: ' + await h.toast());
     await page.click(TOAST_ACTION);
     await h.wait();
     assert(await h.archived() === '' && !!await page.$('[data-map-id="2"][data-in-fav]'), '通知の「元に戻す」で星ごと戻る');
@@ -205,6 +206,9 @@ async function testCloud(browser) {
     await page.click('#archiveShareOffBtn');
     await page.waitForTimeout(800);
     assert(!await h.shown(1) && !await isPublic(), '共有をオフにしてアーカイブできる');
+    await page.click(TOAST_ACTION);
+    await h.wait();
+    assert(await h.shown(1) && (await h.toast()).includes('共有はオフのまま'), '元に戻したとき、共有がオフのままだと知らせる');
     await page.close();
 }
 

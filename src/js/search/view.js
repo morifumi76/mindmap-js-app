@@ -3,7 +3,8 @@ import { currentMapId } from '../state.js';
 import { findRanges } from './model.js';
 
 var MAX_ROWS = 200;       // 一度に表示するノードの上限（多すぎると画面が重くなるため）
-var LEAD_CHARS = 12;      // 一致した文字の前に残す文字数
+var LEAD_CHARS = 10;      // 一致した文字の前に残す文字数（長く残すと、一致した文字が枠の外に隠れる）
+var MAX_GAP_CHARS = 14;   // 一致した文字どうしの間がこれより長ければ、途中を省く
 var MAX_ANCESTORS = 2;    // 表示する親ノードの数（近い順）
 var ANCESTOR_CHARS = 12;  // 親ノード1つあたりの文字数
 
@@ -14,16 +15,20 @@ function el(tag, className, text) {
     return node;
 }
 
+// 一致した文字の手前の部分を、一致した文字が見えるように短くする
+function shortenGap(gap, isLead) {
+    var chars = Array.from(gap); // 絵文字などを途中で切らないよう、1文字ずつに分けて数える
+    if (chars.length <= MAX_GAP_CHARS) return gap;
+    var tail = '…' + chars.slice(-LEAD_CHARS).join('');
+    return isLead ? tail : chars.slice(0, MAX_GAP_CHARS - LEAD_CHARS).join('') + tail;
+}
+
 // 一致した部分だけ <mark> で包む（文字はすべて textContent で入れ、HTMLとして解釈させない）
 function appendHighlighted(parent, text, terms) {
     var ranges = findRanges(text, terms);
     var pos = 0;
-    if (ranges.length > 0 && ranges[0].start > LEAD_CHARS * 2) {
-        pos = ranges[0].start - LEAD_CHARS;
-        parent.appendChild(document.createTextNode('…'));
-    }
     ranges.forEach(function(r) {
-        parent.appendChild(document.createTextNode(text.slice(pos, r.start)));
+        parent.appendChild(document.createTextNode(shortenGap(text.slice(pos, r.start), pos === 0)));
         parent.appendChild(el('mark', '', text.slice(r.start, r.end)));
         pos = r.end;
     });
@@ -66,7 +71,9 @@ function createNodeRow(map, node, terms, onPick) {
     var btn = createResultButton('search-node', map.id, node.id, onPick);
     var ancestors = formatAncestors(node.path);
     if (ancestors) btn.appendChild(el('span', 'search-node-path', ancestors));
-    appendHighlighted(btn, node.text, terms);
+    var text = el('span', 'search-node-text');
+    appendHighlighted(text, node.text, terms);
+    btn.appendChild(text);
     btn.title = node.path.concat(node.text).join(' › ');
     return btn;
 }
@@ -87,7 +94,11 @@ function createSummary(result, includeArchived, onToggleArchived) {
     box.appendChild(toggle);
 
     if (!includeArchived && result.archivedCount > 0) {
-        box.appendChild(el('div', 'search-archive-hint', 'アーカイブに' + result.archivedCount + '件あります'));
+        var hint = el('button', 'search-archive-hint', 'アーカイブに' + result.archivedCount + '件あります');
+        hint.type = 'button';
+        hint.title = 'アーカイブも含めて探す';
+        hint.addEventListener('click', function() { onToggleArchived(true); });
+        box.appendChild(hint);
     }
     return box;
 }

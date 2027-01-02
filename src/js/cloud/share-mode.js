@@ -42,7 +42,7 @@ function updateLocalShareMeta(mapId, isPublic, shareId, allowCollab) {
         }
     }
     saveMetaList(metaList);
-    // マップ名の色・上部の帯・共有ボタンを即時反映
+    // マップ名の色・共有中の帯・共有ボタンを即時反映
     renderMapList();
 }
 

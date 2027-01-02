@@ -95,6 +95,32 @@ function onDocumentKeyDown(e) {
     focusSearch();
 }
 
+// 検索欄 → 結果の順に、操作先を1つ動かす。端では反対側へ回る
+function moveFocus(selector, step) {
+    var items = [byId(SEARCH_INPUT_ID)].concat(Array.from(byId('searchResults').querySelectorAll(selector)));
+    var at = Math.max(items.indexOf(document.activeElement), 0);
+    items[(at + step + items.length) % items.length].focus();
+}
+
+// 結果が出ている間のキー操作: 矢印で結果を選び、Enter で開く。検索欄での Enter は最初の一致を選ぶだけにする
+// （すぐ開くと、続けて押した Enter でマップにノードが増えてしまうため）。
+// Tab は検索の中だけを回る（外へ出ると、次の Tab でマップにノードが増えてしまうため）
+function onResultKeyDown(e) {
+    if (!isActive || isImeRelatedKey(e) || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        moveFocus('.search-map, .search-node', e.key === 'ArrowDown' ? 1 : -1);
+    } else if (e.key === 'Tab') {
+        moveFocus('button, input', e.shiftKey ? -1 : 1);
+    } else if (e.key === 'Enter' && e.target.id === SEARCH_INPUT_ID) {
+        var firstMark = byId('searchResults').querySelector('mark');
+        if (firstMark) firstMark.closest('button').focus();
+    } else {
+        return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+}
+
 // 検索欄・検索結果の中での Esc。変換中の Esc は変換の取り消しなので何もしない
 function onSearchKeyDown(e) {
     if (e.key !== 'Escape' || isImeRelatedKey(e)) return;
@@ -121,8 +147,10 @@ export function initSearch() {
         refreshSearch();
     });
     results.addEventListener('mousedown', function() { window.sidebarNavigationMode = false; });
-    input.addEventListener('keydown', onSearchKeyDown);
-    results.addEventListener('keydown', onSearchKeyDown);
+    [input, results].forEach(function(el) {
+        el.addEventListener('keydown', onSearchKeyDown);
+        el.addEventListener('keydown', onResultKeyDown);
+    });
     byId('mapSearchClear').addEventListener('click', function() {
         clearSearch();
         input.focus();

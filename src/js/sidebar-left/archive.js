@@ -85,29 +85,37 @@ function applyArchived(ids, archived) {
     }));
 }
 
-export function restoreMaps(ids) {
+// 通知に出す呼び方（1件なら名前、複数なら件数）
+function describeMaps(ids) {
+    var meta = ids.length === 1 ? findMetaById(ids[0]) : null;
+    return meta ? '「' + meta.name + '」' : ids.length + '件';
+}
+
+// note: 通知に付け足す案内
+export function restoreMaps(ids, note) {
     if (ids.length === 0) return Promise.resolve();
     return applyArchived(ids, false).then(function() {
-        showToast('📤 ' + ids.length + '件を元の場所に戻しました');
+        showToast('📤 ' + describeMaps(ids) + 'を元の場所に戻しました' + (note || ''), note ? 5000 : undefined);
     }).catch(function(err) {
         console.error('[archive] restore failed', err);
         showToast(getFailureMessage('⚠️ 元に戻せませんでした', err), 4000);
     });
 }
 
-// 共有中のマップが含まれるときは、共有をどうするか確認する（クラウド版のみ）。続けるなら true
+// 共有中のマップが含まれるときは、共有をどうするか確認する（クラウド版のみ）。
+// 戻り値: { ok: 続けるか, isStopped: 共有をオフにしたか }
 function settleSharing(ids) {
     var sharedIds = ids.filter(function(id) {
         var meta = findMetaById(id);
         return meta && meta.isPublic;
     });
-    if (sharedIds.length === 0 || !window._archiveSharing) return Promise.resolve(true);
+    if (sharedIds.length === 0 || !window._archiveSharing) return Promise.resolve({ ok: true });
     return window._archiveSharing.confirm(sharedIds.length).then(function(choice) {
-        if (choice === 'cancel') return false;
-        if (choice === 'keep') return true;
+        if (choice === 'cancel') return { ok: false };
+        if (choice === 'keep') return { ok: true };
         return sharedIds.reduce(function(chain, id) {
             return chain.then(function() { return window._archiveSharing.stop(id); });
-        }, Promise.resolve()).then(function() { return true; });
+        }, Promise.resolve()).then(function() { return { ok: true, isStopped: true }; });
     });
 }
 
@@ -120,14 +128,14 @@ export function archiveMaps(ids) {
         showToast('⚠️ すべてのマップはアーカイブできません（1つは残してください）', 4000);
         return Promise.resolve();
     }
-    return settleSharing(ids).then(function(ok) {
-        if (!ok) return;
+    return settleSharing(ids).then(function(sharing) {
+        if (!sharing.ok) return;
         return applyArchived(ids, true).then(function() {
             // 開いているマップをしまったら、使用中のマップへ切り替える
             if (ids.indexOf(currentMapId) !== -1) switchToMap(pickNextPage(getMetaList()).id);
-            showToast('🗄 ' + ids.length + '件をアーカイブしました', UNDO_TOAST_MS, {
+            showToast('🗄 ' + describeMaps(ids) + 'をアーカイブしました', UNDO_TOAST_MS, {
                 label: '元に戻す',
-                onClick: function() { restoreMaps(ids); }
+                onClick: function() { restoreMaps(ids, sharing.isStopped ? '（共有はオフのままです）' : ''); }
             });
         });
     }).catch(function(err) {

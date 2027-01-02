@@ -62,6 +62,8 @@ function assert(cond, msg) {
 
     // OFF → ON し直すと新しいURLになる（古いURLは無効）
     await page.click('#shareOverlay .share-toggle-row .share-toggle-slider'); // OFF
+    await page.waitForTimeout(200);
+    await page.click('#shareOffYesBtn');
     await page.waitForTimeout(600);
     await page.click('#shareOverlay .share-toggle-row .share-toggle-slider'); // ON
     await page.waitForTimeout(600);
@@ -164,6 +166,8 @@ function assert(cond, msg) {
     // ========================================
     console.log('\n=== Test 8: 共有OFF連動 ===');
     await page.click('#shareOverlay .share-toggle-row .share-toggle-slider'); // 共有OFF（共同編集ON状態のまま）
+    await page.waitForTimeout(200);
+    await page.click('#shareOffYesBtn');
     await page.waitForTimeout(800);
     const autoOff = await page.evaluate(() => {
         var calls = window._supaMockCalls || [];

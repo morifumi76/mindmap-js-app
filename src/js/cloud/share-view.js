@@ -2,6 +2,7 @@
 import { init } from '../init.js';
 import { showToast } from '../utils.js';
 import { startCollabSession, stopCollabSession } from './collab-engine.js';
+import { holdKeys } from './dialog-keys.js';
 
 // ---- Share URL detection ----
 export function getShareIdFromUrl() {
@@ -106,7 +107,9 @@ function showNicknameDialog(onJoin) {
     var joinBtn = document.getElementById('nicknameJoinBtn');
     if (!overlay || !input || !joinBtn) { onJoin(null); return; }
 
+    var releaseKeys = holdKeys(overlay);
     function join() {
+        releaseKeys();
         overlay.classList.remove('show');
         onJoin(input.value.trim() || null);
     }

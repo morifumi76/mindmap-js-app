@@ -591,73 +591,66 @@ body.collab-guest-mode .collab-avatars {
 }
 
 /* ========================================
-   オーナー画面: 共有状態バナー
-   開いているマップの共有がONの間ずっと表示し、「外部から見られる状態」を常に示す。
+   オーナー画面: 共有中の帯
+   開いているマップの共有がONの間ずっと、上のボタン列の下に表示して「外部から見られる状態」を示す。
+   共有を切り替えたときに画面がずれないよう、マップの上に重ねて出す（ほかの部品の位置は動かさない）。
    色は左サイドバーのマップ名の色分けと統一（青=閲覧専用共有 / オレンジ=共同編集ON）
    ======================================== */
 .owner-share-banner {
     position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 32px;
-    background: #1a73e8;
-    color: #ffffff;
-    font-family: 'Meiryo UI', Meiryo, sans-serif;
-    font-size: 13px;
+    top: 56px;
+    left: var(--left-sidebar-width, 0px);
+    right: var(--right-sidebar-width, 0px);
+    min-height: 36px;
+    box-sizing: border-box;
+    padding: 4px 12px;
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 2000;
+    gap: 16px;
+    background: #e7f1fb;
+    color: #1a5fb4;
+    font-family: 'Meiryo UI', Meiryo, sans-serif;
+    font-size: 13px;
+    z-index: 590; /* 左右のサイドバー（600）・共有メニュー（660）より後ろ */
 }
 .owner-share-banner--collab {
-    background: #d9730d;
+    background: #fdf0e3;
+    color: #944a00;
+}
+.owner-share-open {
+    flex-shrink: 0;
+    padding: 4px 10px;
+    border: 1px solid currentColor;
+    border-radius: 6px;
+    color: inherit;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.owner-share-open[hidden] {
+    display: none;
+}
+.owner-share-open:hover {
+    background: rgba(255, 255, 255, 0.7);
 }
 
-/* バナー表示中はバナーの高さぶん上部の固定要素を下げる
-   （閲覧専用モード・ゲスト参加中と同じレイアウト調整。
-   オーナー画面は左サイドバーやスターボタン等も表示されるため対象が多い） */
-body.owner-share-mode .canvas-container {
-    top: 32px;
+/* 共有ボタンが2段目に下がっているときは、その下に出す */
+body.share-control-below .owner-share-banner {
+    top: 100px;
 }
-body.owner-share-mode .sidebar {
-    top: 32px;
-    height: calc(100% - 32px);
-}
-body.owner-share-mode .left-sidebar {
-    top: 32px;
-    height: calc(100% - 32px);
-}
-body.owner-share-mode .left-sidebar-hover-zone {
-    top: 32px;
-}
-body.owner-share-mode .left-sidebar-float-toggle {
-    top: 44px;
-}
-body.owner-share-mode .canvas-float-btns {
-    top: 46px;
-}
-body.owner-share-mode .canvas-star-btn {
-    top: 44px;
-}
-/* 参加者アイコンは右上の共有ボタンの下に並べる */
+
+/* 参加者アイコンは帯の下に並べる */
 body.owner-share-mode .collab-avatars {
-    top: 92px;
+    top: 100px;
     right: calc(14px + var(--right-sidebar-width, 0px));
 }
-body.owner-share-mode .share-control {
-    top: 44px;
-}
-body.owner-share-mode.share-control-below .share-control {
-    top: 88px;
-}
 body.owner-share-mode.share-control-below .collab-avatars {
-    top: 136px;
+    top: 144px;
 }
 
 /* ========================================
    右上の共有ボタン（星ボタンの左）
-   共有中の色は上部の帯・マップ名の色分けと統一（data-mode で切り替え）
+   共有中の色は帯・マップ名の色分けと統一（data-mode で切り替え）
    ======================================== */
 .share-control {
     position: fixed;

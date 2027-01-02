@@ -3,6 +3,7 @@ import { renderMapList } from '../sidebar-left/render.js';
 import { duplicateMapToFolder } from '../sidebar-left/history-clipboard.js';
 import { findMetaById } from '../storage.js';
 import { showToast } from '../utils.js';
+import { holdKeys } from './dialog-keys.js';
 
 // 確認ダイアログを開き、押されたボタンの値を返す。Esc は cancelValue 扱い。
 // choices: { ボタンの要素ID: 返す値 }
@@ -13,20 +14,15 @@ function askChoice(overlayId, choices, cancelValue) {
         function finish(value) {
             overlay.classList.remove('show');
             overlay.removeEventListener('click', onClick);
-            overlay.removeEventListener('keydown', onKeyDown);
+            releaseKeys();
             resolve(value);
         }
         function onClick(e) {
             var btn = e.target.closest('button');
             if (btn && Object.prototype.hasOwnProperty.call(choices, btn.id)) finish(choices[btn.id]);
         }
-        function onKeyDown(e) {
-            // 確認中のキー操作で、背後のマップが編集されないようにする
-            e.stopPropagation();
-            if (e.key === 'Escape') finish(cancelValue);
-        }
         overlay.addEventListener('click', onClick);
-        overlay.addEventListener('keydown', onKeyDown);
+        var releaseKeys = holdKeys(overlay, function() { finish(cancelValue); });
         overlay.classList.add('show');
         var firstBtn = overlay.querySelector('button');
         if (firstBtn) firstBtn.focus();

@@ -1,11 +1,13 @@
-// クラウド版: オーナー画面の共有状態バナー
-// 開いているマップの共有がONの間、画面上部に帯を表示して
+// クラウド版: オーナー画面の共有中の帯
+// 開いているマップの共有がONの間、上のボタン列のすぐ下に帯を表示して
 // 「このマップは今も外部から見られる状態」であることを常に示す。
+// 帯はマップの上に重ねて出し、ほかの部品の位置は動かさない（共有を切り替えても画面がずれない）。
 // 色は左サイドバーのマップ名の色分けと統一（青=閲覧専用共有 / オレンジ=共同編集ON）。
 // ゲスト・閲覧専用ビューには既に専用バナーがあるため、オーナー画面でのみ表示する。
 // 要素はローカル版のHTMLに残さないよう動的に生成する（collab-guest-banner と同じ方針）。
 import { currentMapId } from '../state.js';
 import { getMetaList } from '../storage.js';
+import { buildShareUrl } from './share-link.js';
 import { updateShareMenu } from './share-menu.js';
 
 export function updateOwnerShareBanner() {
@@ -32,16 +34,31 @@ export function updateOwnerShareBanner() {
     }
     if (!banner) banner = createBanner();
     banner.className = 'owner-share-banner' + (collab ? ' owner-share-banner--collab' : '');
-    banner.textContent = collab
-        ? '🤝 共同編集モード — 共有URLから参加したゲストと同時編集できます'
-        : '👀 共有中 — このマップは閲覧専用URLで公開されています';
+    banner.querySelector('.owner-share-text').textContent = 'このマップは ' + window.location.host
+        + (collab ? ' で公開され、共同編集できます' : ' で公開されています');
+    var link = banner.querySelector('.owner-share-open');
+    link.hidden = !meta.shareId;
+    if (meta.shareId) link.href = buildShareUrl(meta.shareId);
     document.body.classList.add('owner-share-mode');
 }
 
-// バナー本体（状態のお知らせのみ。URLのコピーは右上の「リンクをコピー」で行う）
+// 帯の本体（状態のお知らせと、公開ページを別のタブで開くリンク）
 function createBanner() {
     var banner = document.createElement('div');
     banner.id = 'ownerShareBanner';
+    banner.setAttribute('role', 'status');
+    var text = document.createElement('span');
+    text.className = 'owner-share-text';
+    var link = document.createElement('a');
+    link.className = 'owner-share-open';
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.title = '公開されているページを新しいタブで開く';
+    link.textContent = '🌐 サイトを表示';
+    // 戻ってきて Enter を押したときに、もう一度開いてしまわないようにする
+    link.addEventListener('click', function() { link.blur(); });
+    banner.appendChild(text);
+    banner.appendChild(link);
     document.body.appendChild(banner);
     return banner;
 }
